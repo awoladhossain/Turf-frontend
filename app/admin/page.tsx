@@ -165,6 +165,44 @@ export default function AdminDashboardPage() {
     queryFn: () => adminService.getAllUsers({ page: usersPage, limit: 10, search: usersSearch }),
     enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'users',
   });
+  const queryClient = useQueryClient();
+
+  // Mutation: Toggle User Verification Status
+  const toggleStatusMutation = useMutation({
+    mutationFn: (userId: string) => adminService.toggleUserStatus(userId),
+    onSuccess: (updatedUser) => {
+      toast.success(`Verification status of ${updatedUser.name} updated!`);
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to update user status.');
+    },
+  });
+
+  // Mutation: Promote User to ADMIN
+  const promoteUserMutation = useMutation({
+    mutationFn: (userId: string) => adminService.promoteUser(userId),
+    onSuccess: (updatedUser) => {
+      toast.success(`${updatedUser.name} has been promoted to Admin! 👑`);
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to promote user.');
+    },
+  });
+
+  // Mutation: Demote User to USER
+  const demoteUserMutation = useMutation({
+    mutationFn: (userId: string) => adminService.demoteUser(userId),
+    onSuccess: (updatedUser) => {
+      toast.success(`${updatedUser.name} has been demoted to User.`);
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to demote user.');
+    },
+  });
 
   // Entrance animations on mount/auth load
   useEffect(() => {
@@ -695,15 +733,47 @@ export default function AdminDashboardPage() {
                                   <span>{u._count?.bookings || 0} reservations</span>
                                 </div>
                               </td>
-                              {/* Actions (placeholder buttons for Feature 4) */}
+                              {/* Actions (Feature 4) */}
                               <td className="p-4 pr-6 text-right">
                                 <div className="flex items-center justify-end gap-2">
+                                  {/* Toggle status */}
                                   <button
-                                    disabled
-                                    className="px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest bg-slate-900 text-slate-500 border border-slate-800 cursor-not-allowed"
+                                    onClick={() => toggleStatusMutation.mutate(u.id)}
+                                    disabled={toggleStatusMutation.isPending || u.id === user.id}
+                                    title={u.isVerified ? 'Unverify Account' : 'Verify Account'}
+                                    className={`p-2 rounded-lg border transition-all cursor-pointer disabled:opacity-40 active:scale-95 flex items-center justify-center ${
+                                      u.isVerified
+                                        ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-455 border-rose-500/20'
+                                        : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-455 border-emerald-500/20'
+                                    }`}
                                   >
-                                    Actions Pending
+                                    {u.isVerified ? (
+                                      <UserX className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <UserCheck className="h-3.5 w-3.5" />
+                                    )}
                                   </button>
+
+                                  {/* Role change */}
+                                  {u.role === 'ADMIN' ? (
+                                    <button
+                                      onClick={() => demoteUserMutation.mutate(u.id)}
+                                      disabled={demoteUserMutation.isPending || u.id === user.id}
+                                      title="Demote to Regular User"
+                                      className="p-2 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 transition-all cursor-pointer disabled:opacity-40 active:scale-95 flex items-center justify-center"
+                                    >
+                                      <ShieldAlert className="h-3.5 w-3.5" />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={() => promoteUserMutation.mutate(u.id)}
+                                      disabled={promoteUserMutation.isPending}
+                                      title="Promote to Administrator"
+                                      className="p-2 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 transition-all cursor-pointer disabled:opacity-40 active:scale-95 flex items-center justify-center"
+                                    >
+                                      <UserPlus className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
                                 </div>
                               </td>
                             </tr>
