@@ -256,6 +256,15 @@ export default function AdminDashboardPage() {
       isAuthenticated && user?.role === 'ADMIN' && activeTab === 'turfs' && !!activeAnalyticsTurfId,
   });
 
+  const [paymentsPage, setPaymentsPage] = useState<number>(1);
+
+  // Fetch Payments Report
+  const { data: paymentsReportData, isLoading: isPaymentsLoading } = useQuery({
+    queryKey: ['admin-payments', paymentsPage],
+    queryFn: () => adminService.getPaymentsReport({ page: paymentsPage, limit: 10 }),
+    enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'payments',
+  });
+
   // Entrance animations on mount/auth load
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'ADMIN') return;
@@ -1211,11 +1220,184 @@ export default function AdminDashboardPage() {
                 </motion.div>
               )}
 
+              {activeTab === 'payments' && (
+                <motion.div
+                  key="payments"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -15 }}
+                  transition={{ duration: 0.25 }}
+                  className="space-y-6"
+                >
+                  {/* Loader / Content */}
+                  {isPaymentsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 gap-3">
+                      <Loader2 className="h-6 w-6 text-emerald-400 animate-spin" />
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        Querying ledger statistics...
+                      </span>
+                    </div>
+                  ) : !paymentsReportData ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center gap-1.5 border border-slate-900 rounded-[28px] bg-[#0d1425]/10">
+                      <DollarSign className="h-8 w-8 text-slate-700" />
+                      <span className="text-xs font-bold text-slate-500">
+                        No payment summaries available.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {/* Financial KPI Summary Cards */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {/* Successful Payments */}
+                        <div className="p-6 rounded-[24px] bg-[#0d1425]/20 border border-slate-900 hover:border-slate-800/80 transition-all duration-300 relative overflow-hidden group shadow-2xl">
+                          <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                            <DollarSign className="h-16 w-16 text-emerald-400" />
+                          </div>
+                          <span className="text-[8px] font-black text-emerald-405 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                            Settled Revenue
+                          </span>
+                          <h3 className="text-3xl font-black text-white mt-3">
+                            ৳{(paymentsReportData.summary.totalPaid || 0).toLocaleString()}
+                          </h3>
+                          <p className="text-[10px] text-slate-400 mt-2 font-bold flex justify-between">
+                            <span>Processing Success Rate:</span>
+                            <span className="text-emerald-400 font-black">
+                              {paymentsReportData.summary.successRate || '0%'}
+                            </span>
+                          </p>
+                        </div>
+
+                        {/* Total Failed */}
+                        <div className="p-6 rounded-[24px] bg-[#0d1425]/20 border border-slate-900 hover:border-slate-800/80 transition-all duration-300 relative overflow-hidden group shadow-2xl">
+                          <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                            <AlertTriangle className="h-16 w-16 text-rose-455" />
+                          </div>
+                          <span className="text-[8px] font-black text-rose-455 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                            Failed Attempts
+                          </span>
+                          <h3 className="text-3xl font-black text-rose-455 mt-3">
+                            ৳{(paymentsReportData.summary.totalFailed || 0).toLocaleString()}
+                          </h3>
+                          <p className="text-[10px] text-slate-450 mt-2 font-bold">
+                            Total amount from unsuccessful Stripe checkouts and failed requests.
+                          </p>
+                        </div>
+
+                        {/* Total Refunded */}
+                        <div className="p-6 rounded-[24px] bg-[#0d1425]/20 border border-slate-900 hover:border-slate-800/80 transition-all duration-300 relative overflow-hidden group shadow-2xl">
+                          <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                            <RefreshCw className="h-16 w-16 text-amber-400" />
+                          </div>
+                          <span className="text-[8px] font-black text-amber-405 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                            Refunds Executed
+                          </span>
+                          <h3 className="text-3xl font-black text-amber-455 mt-3">
+                            ৳{(paymentsReportData.summary.totalRefunded || 0).toLocaleString()}
+                          </h3>
+                          <p className="text-[10px] text-slate-400 mt-2 font-bold">
+                            Capital refunded back to players from canceled time slot reservations.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Transaction Table */}
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                          Stripe Ledger History
+                        </h4>
+
+                        <div className="overflow-x-auto border border-slate-900/60 rounded-[24px] bg-[#0d1425]/10 backdrop-blur-3xl shadow-xl">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className="border-b border-slate-900 text-[9px] font-black text-slate-500 uppercase tracking-widest bg-slate-950/20">
+                                <th className="p-4 pl-6">ID</th>
+                                <th className="p-4">Booking Reference</th>
+                                <th className="p-4">Paid Amount</th>
+                                <th className="p-4">Status</th>
+                                <th className="p-4">Timestamp</th>
+                                <th className="p-4 pr-6 text-right">Details / Errors</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-900/40 text-xs font-semibold text-slate-300">
+                              {paymentsReportData.recentPayments.map((p) => (
+                                <tr key={p.id} className="hover:bg-slate-900/10 transition-colors">
+                                  {/* ID */}
+                                  <td className="p-4 pl-6 font-mono text-[10px] text-slate-400">
+                                    {p.id}
+                                  </td>
+                                  {/* Booking reference */}
+                                  <td className="p-4 font-mono text-[10px] text-slate-500">
+                                    #{p.bookingId.substring(0, 8)}...
+                                  </td>
+                                  {/* Amount */}
+                                  <td className="p-4 text-white font-bold">
+                                    ৳{(p.amount || 0).toLocaleString()}
+                                  </td>
+                                  {/* Status */}
+                                  <td className="p-4">
+                                    <span
+                                      className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                        p.status === 'PAID'
+                                          ? 'bg-emerald-500/10 text-emerald-455 border border-emerald-500/20'
+                                          : p.status === 'FAILED'
+                                            ? 'bg-rose-500/10 text-rose-455 border border-rose-500/20'
+                                            : p.status === 'REFUNDED'
+                                              ? 'bg-amber-500/10 text-amber-455 border border-amber-500/20'
+                                              : 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                                      }`}
+                                    >
+                                      {p.status}
+                                    </span>
+                                  </td>
+                                  {/* Timestamp */}
+                                  <td className="p-4 text-slate-400 font-bold">
+                                    {p.paidAt ? new Date(p.paidAt).toLocaleString() : 'N/A'}
+                                  </td>
+                                  {/* Details */}
+                                  <td className="p-4 pr-6 text-right text-[10px] text-slate-500 max-w-[200px] truncate">
+                                    {p.failureReason || (
+                                      <span className="text-slate-700 italic">None</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Pagination Footer */}
+                  {paymentsReportData && paymentsReportData.recentPayments?.length === 10 && (
+                    <div className="flex items-center justify-between border-t border-slate-900 pt-5">
+                      <Button
+                        onClick={() => setPaymentsPage((prev) => Math.max(prev - 1, 1))}
+                        disabled={paymentsPage === 1}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Previous
+                      </Button>
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                        Page {paymentsPage}
+                      </span>
+                      <Button
+                        onClick={() => setPaymentsPage((prev) => prev + 1)}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer"
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
               {/* Placeholder Card for other tabs */}
               {activeTab !== 'overview' &&
                 activeTab !== 'users' &&
                 activeTab !== 'bookings' &&
-                activeTab !== 'turfs' && (
+                activeTab !== 'turfs' &&
+                activeTab !== 'payments' && (
                   <motion.div
                     key="other-tabs-placeholder"
                     initial={{ opacity: 0, y: 15 }}
