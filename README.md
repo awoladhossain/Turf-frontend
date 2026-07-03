@@ -1,139 +1,127 @@
-# TurfBook Frontend
+# TurfSync Frontend ⚽🏏
 
-TurfBook Frontend is a modern, high-performance turf booking web application built with Next.js. It provides a clean and responsive interface for users to discover turfs, manage bookings, switch languages, and interact with authentication-driven features.
+TurfSync is a premium, high-performance turf and sports arena booking web application built with **Next.js** and **React 19**. It features a state-of-the-art visual style, dark mode aesthetics, glassmorphism designs, micro-animations, and full-featured dashboards for players and administrators.
 
-## Features
+---
 
-- **Multilingual experience**: Supports English and Bangla using `react-i18next`.
-- **Authentication flow**: Includes protected routes, auth service utilities, typed auth state, and token-aware API handling.
-- **Centralized state management**: Uses Redux Toolkit through the `store/` layer for auth, booking, and UI state.
-- **Modern UI system**: Built with Tailwind CSS, shadcn-style UI components, Radix UI primitives, and Lucide icons.
-- **Typed application code**: Uses TypeScript types for API responses, auth, booking, and turf-related data.
-- **API service layer**: Uses Axios with a shared API instance configured through environment variables.
-- **Form-ready tooling**: Includes React Hook Form and Zod for scalable form validation.
+## 🚀 Key Features
 
-## Tech Stack
+* **Complete Administrative Console**: A central command dashboard managing:
+  * **Overview Analytics**: Dynamic revenue charts (Daily, Weekly, Monthly) via Recharts and real-time statistics.
+  * **Users Directory**: Search, pagination, promotion/demotion of admin privileges, and user verification toggles.
+  * **Bookings Ledger**: Real-time status filtering and manual completion transitions.
+  * **Turf telemetry**: Dropped facility analytics, reviews analysis, and slot popularity ranking.
+  * **Payments & Stripe Ledger**: KPI grids tracking settled revenue, refunds, failed checkouts, and transaction event trails.
+  * **System Audit Logs**: Searchable telemetry audit logging capturing administrative action logs and payloads.
+* **Client-Side Booking & Checkout**: Stripe-integrated checkout wizard displaying real-time booking statuses.
+* **Multilingual Localization**: Complete English and Bangla locale switching backed by `react-i18next`.
+* **State & Query Management**: Multi-tier architecture utilizing Redux Toolkit (auth, bookings) and TanStack React Query (server state synchronization).
+* **Rich Motion System**: Micro-interactions, custom client cursors, and GSAP/Framer Motion entrance animations.
+* **Responsive Layouts**: Designed for high-fidelity rendering across all desktop, tablet, and mobile screens.
 
-| Area | Technology |
-| --- | --- |
-| Framework | Next.js 16 |
-| Language | TypeScript |
-| UI | React 19, Tailwind CSS 4, shadcn components, Radix UI |
-| State Management | Redux Toolkit, React Redux |
-| API Client | Axios |
-| Internationalization | i18next, react-i18next |
-| Forms and Validation | React Hook Form, Zod |
-| Icons | Lucide React |
-| Payments | Stripe packages included |
-| Linting | ESLint |
+---
 
-## Project Structure
+## 🛠️ Tech Stack
+
+| Domain | Technologies |
+|---|---|
+| **Framework & Engine** | Next.js 16 (App Router), React 19, TypeScript |
+| **Styling & Motion** | Tailwind CSS 4, Framer Motion, GSAP (GreenSock) |
+| **State Management** | Redux Toolkit, Redux Persist |
+| **Server Synchronization** | TanStack React Query v5 |
+| **Forms & Validation** | React Hook Form, Zod |
+| **Localization** | i18next, react-i18next |
+| **Payment Gateway** | Stripe Client Element SDK |
+| **Tooling & Quality** | ESLint 9, Prettier, Husky, lint-staged |
+| **Deployment & Containers** | Docker, Docker Compose |
+
+---
+
+## 📁 Workspace Architecture
 
 ```text
 .
-├── app/                  # Next.js app routes, layout, pages, and global styles
-├── components/           # Reusable common and UI components
-├── hooks/                # Custom React hooks
-├── lib/                  # Shared utilities and i18n setup
-├── locales/              # Translation files for English and Bangla
-├── public/               # Static assets
-├── services/             # API client and service modules
-├── store/                # Redux store, slices, and typed hooks
-├── types/                # Shared TypeScript type definitions
-├── next.config.ts        # Next.js configuration
-├── package.json          # Dependencies and scripts
-└── tsconfig.json         # TypeScript configuration
+├── app/                  # Next.js App routes (admin, checkout, dashboard, profile, auth)
+├── components/           # Custom reusable widgets and primitive UI elements
+├── hooks/                # Custom React hooks (useAuth, useSpotlight, useOutsideClick)
+├── lib/                  # Shared utilities (cookies, i18n localization instances)
+├── locales/              # Translation json resource files (en, bn)
+├── providers/            # Root layout providers (Redux, React Query, Themes)
+├── services/             # API client services (admin, booking, payment, turf, auth)
+├── store/                # Redux store configuration and persistent slices
+├── types/                # Static TypeScript type definitions
+├── Dockerfile            # Container build instructions
+├── docker-compose.dev.yml# Development stack container configuration
+├── docker-compose.prod.yml# Production stack container configuration
+└── next.config.ts        # Next.js compiler settings
 ```
 
-## Getting Started
+---
+
+## ⚡ Getting Started
 
 ### Prerequisites
 
-- Node.js 20 or newer
-- npm
+* Node.js 20+ / pnpm
+* Docker & Docker Compose (optional)
 
-### Installation
+### Local Development
 
-Clone the repository:
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/awoladhossain/Turf-frontend.git
+   cd Turf-frontend
+   ```
 
+2. **Install dependencies:**
+   ```bash
+   pnpm install
+   ```
+
+3. **Configure Environment Variables:**
+   Create a `.env.local` in the project root:
+   ```env
+   NEXT_PUBLIC_API_URL=http://localhost:5000/api
+   ```
+
+4. **Run the development server:**
+   ```bash
+   pnpm dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+---
+
+## 🐳 Docker Deployment
+
+The application includes built-in configurations for containerized setups.
+
+### Development Mode
+
+Run inside a development container with live-reload enabled:
 ```bash
-git clone https://github.com/your-username/turfbook-frontend.git
-cd turfbook-frontend
+docker-compose -f docker-compose.dev.yml up --build
 ```
 
-Install dependencies:
+### Production Mode
 
+Build and run optimized production container:
 ```bash
-npm install
+docker-compose -f docker-compose.prod.yml up -d --build
 ```
 
-Create a `.env.local` file in the project root and add the backend API URL:
+---
 
-```env
-NEXT_PUBLIC_API_URL=http://localhost:5000/api
-```
+## ⚙️ Available Automation Scripts
 
-Start the development server:
+* `pnpm dev`: Start Next.js development server.
+* `pnpm build`: Generate production-ready optimized build output.
+* `pnpm start`: Launch the production build server.
+* `pnpm lint`: Run ESLint analysis.
+* `pnpm prepare`: Install Husky git hooks.
 
-```bash
-npm run dev
-```
+---
 
-Open the local development URL shown in the terminal, usually:
+## 🛡️ License
 
-```text
-http://localhost:3000
-```
-
-## Available Scripts
-
-```bash
-npm run dev
-```
-
-Starts the Next.js development server.
-
-```bash
-npm run build
-```
-
-Creates a production build.
-
-```bash
-npm run start
-```
-
-Runs the production server after a successful build.
-
-```bash
-npm run lint
-```
-
-Runs ESLint checks.
-
-## Environment Variables
-
-| Variable | Description | Example |
-| --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Backend API base URL used by the Axios client | `http://localhost:5000/api` |
-
-## Internationalization
-
-Translations are stored in:
-
-- `locales/en.json`
-- `locales/bn.json`
-
-The i18n configuration is located at `lib/i18n.ts`.
-
-## Payment Support
-
-Stripe packages are included in the project dependencies, making the frontend ready for Stripe payment UI integration. Backend webhook handling, payment verification, and idempotency logic should be handled by the backend service.
-
-## Contributing
-
-Contributions are welcome. Please open an issue for bugs, suggestions, or feature requests, or submit a pull request with a clear description of the change.
-
-## License
-
-This project is private unless a license is added by the project owner.
+This repository is private. All rights reserved by the project owners.
