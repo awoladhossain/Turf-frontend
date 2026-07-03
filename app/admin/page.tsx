@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import gsap from 'gsap';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
+import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, CartesianGrid } from 'recharts';
 import {
   Users,
   Trophy,
@@ -41,6 +42,84 @@ import { useSpotlight } from '@/hooks/useSpotlight';
 import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
 
+// --- CUSTOM RESIZE OBSERVER HOOK ---
+function useContainerWidth() {
+  const [width, setWidth] = useState(0);
+  const observerRef = useRef<ResizeObserver | null>(null);
+
+  const ref = useCallback((node: HTMLDivElement | null) => {
+    if (observerRef.current) {
+      observerRef.current.disconnect();
+      observerRef.current = null;
+    }
+
+    if (node) {
+      const updateWidth = () => {
+        if (!node.isConnected) return;
+        const w = node.getBoundingClientRect().width || node.offsetWidth;
+        if (w > 0) {
+          setWidth(w);
+        } else {
+          setTimeout(updateWidth, 50);
+        }
+      };
+
+      updateWidth();
+
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = entry.contentRect.width || entry.target.getBoundingClientRect().width;
+          if (w > 0) {
+            setWidth(w);
+          }
+        }
+      });
+      observer.observe(node);
+      observerRef.current = observer;
+    }
+  }, []);
+
+  return [ref, width] as const;
+}
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: {
+    name: string;
+    value: number;
+    color?: string;
+    payload?: Record<string, unknown>;
+  }[];
+  label?: string;
+}
+
+const CustomRevenueTooltip = ({ active, payload, label }: CustomTooltipProps) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="rounded-xl border border-slate-800/80 bg-[#070c19]/95 backdrop-blur-md p-3 text-xs shadow-2xl min-w-[130px] border-emerald-500/10">
+        <div className="font-semibold text-slate-400 mb-1 text-[10px] uppercase tracking-wider">
+          {label}
+        </div>
+        <div className="flex flex-col gap-1.5 mt-1.5 font-bold text-white">
+          <div className="flex items-center gap-1.5">
+            <div className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="text-slate-350">Revenue:</span>
+            <span className="ml-auto text-emerald-400">৳{payload[0].value.toLocaleString()}</span>
+          </div>
+          {payload[1] && (
+            <div className="flex items-center gap-1.5">
+              <div className="h-2 w-2 rounded-full bg-indigo-500" />
+              <span className="text-slate-350">Bookings:</span>
+              <span className="ml-auto text-indigo-400">{payload[1].value}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
+
 type TabType = 'overview' | 'users' | 'bookings' | 'turfs' | 'payments' | 'audit-logs';
 
 export default function AdminDashboardPage() {
@@ -50,6 +129,16 @@ export default function AdminDashboardPage() {
 
   const { containerRef: pageContainerRef, handleMouseMove } = useSpotlight();
   const orbitRef = useRef<HTMLDivElement>(null);
+
+  const [revenuePeriod, setRevenuePeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [revenueChartRef, revenueChartWidth] = useContainerWidth();
+
+  // Fetch Revenue Analytics
+  const { data: revenueData, isLoading: isRevenueLoading } = useQuery({
+    queryKey: ['admin-revenue-analytics', revenuePeriod],
+    queryFn: () => adminService.getRevenueAnalytics(revenuePeriod),
+    enabled: isAuthenticated && user?.role === 'ADMIN',
+  });
 
   // TanStack Query: Fetch Dashboard Overview Stats
   const {
@@ -382,26 +471,107 @@ export default function AdminDashboardPage() {
                     </div>
                   )}
 
-                  {/* Placeholder Card for Revenue Charts (Feature 2) */}
-                  <div className="bg-[#0d1425]/10 border border-slate-900 rounded-[28px] p-8 flex flex-col items-center justify-center text-center space-y-4 min-h-[300px]">
-                    <div className="h-12 w-12 rounded-full bg-slate-900/80 flex items-center justify-center border border-slate-800">
-                      <TrendingUp className="h-5 w-5 text-slate-450" />
+                  {/* Revenue Analytics & Trends Chart (Feature 2) */}
+                  <div className="bg-[#0d1425]/20 border border-slate-900 rounded-[28px] p-6 md:p-8 space-y-6 shadow-2xl relative overflow-hidden">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-900 pb-5">
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+                          <TrendingUp className="h-4.5 w-4.5 text-emerald-450" />
+                          Revenue & Bookings Trendline
+                        </h3>
+                        <p className="text-[10px] text-slate-500 font-bold">
+                          Aggregated billing volume and booking velocity.
+                        </p>
+                      </div>
+
+                      {/* Period Selection Controls */}
+                      <div className="flex items-center bg-[#050811]/60 p-1.5 rounded-xl border border-slate-900/80 gap-1.5 self-start sm:self-center">
+                        {(['daily', 'weekly', 'monthly'] as const).map((p) => (
+                          <button
+                            key={p}
+                            onClick={() => setRevenuePeriod(p)}
+                            className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                              revenuePeriod === p
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/10'
+                                : 'text-slate-500 hover:text-slate-300 border border-transparent'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <h4 className="text-sm font-black text-white uppercase tracking-wider">
-                        Revenue Analytics & Trends
-                      </h4>
-                      <p className="text-xs text-slate-500 max-w-sm">
-                        This panel displays chronological graphs tracking platform turnover, booking
-                        velocity, and comparative periods.
-                      </p>
-                    </div>
-                    <Button
-                      onClick={() => setActiveTab('payments')}
-                      className="h-10 bg-slate-900 border border-slate-800 hover:border-slate-700 text-emerald-400 font-bold text-xs uppercase tracking-wider px-6 rounded-xl cursor-pointer"
+
+                    <div
+                      ref={revenueChartRef}
+                      className="h-72 w-full relative flex items-center justify-center"
                     >
-                      View Payments Tab
-                    </Button>
+                      {isRevenueLoading ? (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5">
+                          <Loader2 className="h-5 w-5 text-emerald-450 animate-spin" />
+                          <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                            Loading analytics data...
+                          </span>
+                        </div>
+                      ) : !revenueData || revenueData.length === 0 ? (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center gap-1.5">
+                          <AlertTriangle className="h-6 w-6 text-slate-655 animate-bounce" />
+                          <span className="text-xs font-bold text-slate-500">
+                            No billing data records in this period range.
+                          </span>
+                        </div>
+                      ) : (
+                        <AreaChart
+                          width={revenueChartWidth}
+                          height={288}
+                          data={revenueData}
+                          margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                        >
+                          <defs>
+                            <linearGradient id="colorAdminRevenue" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
+                              <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid stroke="#0f172a" strokeDasharray="3 3" vertical={false} />
+                          <XAxis
+                            dataKey="label"
+                            stroke="#475569"
+                            fontSize={9}
+                            fontWeight="bold"
+                            tickLine={false}
+                            axisLine={false}
+                            dy={10}
+                          />
+                          <YAxis
+                            stroke="#475569"
+                            fontSize={9}
+                            fontWeight="bold"
+                            tickLine={false}
+                            axisLine={false}
+                            tickFormatter={(val) => `৳${val}`}
+                            dx={-5}
+                          />
+                          <RechartsTooltip content={<CustomRevenueTooltip />} />
+                          <Area
+                            type="monotone"
+                            dataKey="revenue"
+                            stroke="#10b981"
+                            strokeWidth={2.5}
+                            fillOpacity={1}
+                            fill="url(#colorAdminRevenue)"
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="bookings"
+                            stroke="#6366f1"
+                            strokeWidth={1.5}
+                            fill="none"
+                            strokeDasharray="4 4"
+                          />
+                        </AreaChart>
+                      )}
+                    </div>
                   </div>
                 </motion.div>
               )}
