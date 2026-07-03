@@ -255,13 +255,10 @@ export default function AdminDashboardPage() {
     enabled:
       isAuthenticated && user?.role === 'ADMIN' && activeTab === 'turfs' && !!activeAnalyticsTurfId,
   });
-
-  const [paymentsPage, setPaymentsPage] = useState<number>(1);
-
   // Fetch Payments Report
   const { data: paymentsReportData, isLoading: isPaymentsLoading } = useQuery({
-    queryKey: ['admin-payments', paymentsPage],
-    queryFn: () => adminService.getPaymentsReport({ page: paymentsPage, limit: 10 }),
+    queryKey: ['admin-payments'],
+    queryFn: () => adminService.getPaymentReport(),
     enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'payments',
   });
 
@@ -270,8 +267,8 @@ export default function AdminDashboardPage() {
 
   // Fetch Audit Logs
   const { data: logsData, isLoading: isLogsLoading } = useQuery({
-    queryKey: ['admin-audit-logs', logsPage, logsSearch],
-    queryFn: () => adminService.getAuditLogs({ page: logsPage, limit: 10, search: logsSearch }),
+    queryKey: ['admin-audit-logs', logsPage],
+    queryFn: () => adminService.getAuditLogs({ page: logsPage, limit: 10 }),
     enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'audit-logs',
   });
 
@@ -1325,7 +1322,7 @@ export default function AdminDashboardPage() {
                                 <th className="p-4">Paid Amount</th>
                                 <th className="p-4">Status</th>
                                 <th className="p-4">Timestamp</th>
-                                <th className="p-4 pr-6 text-right">Details / Errors</th>
+                                <th className="p-4 pr-6 text-right">Stripe Reference</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-900/40 text-xs font-semibold text-slate-300">
@@ -1364,9 +1361,9 @@ export default function AdminDashboardPage() {
                                     {p.paidAt ? new Date(p.paidAt).toLocaleString() : 'N/A'}
                                   </td>
                                   {/* Details */}
-                                  <td className="p-4 pr-6 text-right text-[10px] text-slate-500 max-w-[200px] truncate">
-                                    {p.failureReason || (
-                                      <span className="text-slate-700 italic">None</span>
+                                  <td className="p-4 pr-6 text-right text-[10px] font-mono text-slate-500 max-w-[200px] truncate">
+                                    {p.stripePaymentIntentId || (
+                                      <span className="text-slate-700 italic">N/A</span>
                                     )}
                                   </td>
                                 </tr>
@@ -1375,28 +1372,6 @@ export default function AdminDashboardPage() {
                           </table>
                         </div>
                       </div>
-                    </div>
-                  )}
-
-                  {/* Pagination Footer */}
-                  {paymentsReportData && paymentsReportData.recentPayments?.length === 10 && (
-                    <div className="flex items-center justify-between border-t border-slate-900 pt-5">
-                      <Button
-                        onClick={() => setPaymentsPage((prev) => Math.max(prev - 1, 1))}
-                        disabled={paymentsPage === 1}
-                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
-                      >
-                        Previous
-                      </Button>
-                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                        Page {paymentsPage}
-                      </span>
-                      <Button
-                        onClick={() => setPaymentsPage((prev) => prev + 1)}
-                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer"
-                      >
-                        Next
-                      </Button>
                     </div>
                   )}
                 </motion.div>
