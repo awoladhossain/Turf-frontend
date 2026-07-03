@@ -20,15 +20,9 @@ import {
   ChevronRight,
   TrendingUp,
   Search,
-  Filter,
   CheckCircle,
   AlertTriangle,
-  Clock,
-  MapPin,
   FileText,
-  DollarSign as PaymentIcon,
-  BookOpen,
-  ArrowRight,
   ShieldCheck,
   UserCheck,
   UserX,
@@ -157,11 +151,7 @@ export default function AdminDashboardPage() {
   const [usersSearch, setUsersSearch] = useState<string>('');
 
   // Fetch Users
-  const {
-    data: usersData,
-    isLoading: isUsersLoading,
-    refetch: refetchUsers,
-  } = useQuery({
+  const { data: usersData, isLoading: isUsersLoading } = useQuery({
     queryKey: ['admin-users', usersPage, usersSearch],
     queryFn: () => adminService.getAllUsers({ page: usersPage, limit: 10, search: usersSearch }),
     enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'users',
@@ -209,11 +199,7 @@ export default function AdminDashboardPage() {
   const [bookingsStatus, setBookingsStatus] = useState<string>('');
 
   // Fetch Bookings
-  const {
-    data: bookingsData,
-    isLoading: isBookingsLoading,
-    refetch: refetchBookings,
-  } = useQuery({
+  const { data: bookingsData, isLoading: isBookingsLoading } = useQuery({
     queryKey: ['admin-bookings', bookingsPage, bookingsStatus],
     queryFn: () =>
       adminService.getAllBookings({
