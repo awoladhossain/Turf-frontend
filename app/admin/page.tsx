@@ -204,6 +204,38 @@ export default function AdminDashboardPage() {
     },
   });
 
+  const [bookingsPage, setBookingsPage] = useState<number>(1);
+  const [bookingsStatus, setBookingsStatus] = useState<string>('');
+
+  // Fetch Bookings
+  const {
+    data: bookingsData,
+    isLoading: isBookingsLoading,
+    refetch: refetchBookings,
+  } = useQuery({
+    queryKey: ['admin-bookings', bookingsPage, bookingsStatus],
+    queryFn: () =>
+      adminService.getAllBookings({
+        page: bookingsPage,
+        limit: 10,
+        status: bookingsStatus || undefined,
+      }),
+    enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'bookings',
+  });
+
+  // Mutation: Complete Booking manually
+  const completeBookingMutation = useMutation({
+    mutationFn: (bookingId: string) => adminService.completeBooking(bookingId),
+    onSuccess: () => {
+      toast.success(`Booking marked as COMPLETED!`);
+      queryClient.invalidateQueries({ queryKey: ['admin-bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard-stats'] });
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to complete booking.');
+    },
+  });
+
   // Entrance animations on mount/auth load
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'ADMIN') return;
@@ -803,6 +835,192 @@ export default function AdminDashboardPage() {
                           )
                         }
                         disabled={usersPage === usersData.pagination.totalPages}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
+              {activeTab === 'bookings' && (
+                <motion.div
+                  key="bookings"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -15 }}
+                  transition={{ duration: 0.25 }}
+                  className="space-y-6"
+                >
+                  {/* Filter and Telemetry Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center bg-[#0d1425]/45 border border-slate-900 rounded-2xl p-1 gap-1.5">
+                      {[
+                        { id: '', label: 'All Bookings' },
+                        { id: 'PENDING', label: 'Pending' },
+                        { id: 'CONFIRMED', label: 'Confirmed' },
+                        { id: 'COMPLETED', label: 'Completed' },
+                        { id: 'CANCELLED', label: 'Cancelled' },
+                      ].map((st) => (
+                        <button
+                          key={st.id}
+                          onClick={() => {
+                            setBookingsStatus(st.id);
+                            setBookingsPage(1);
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                            bookingsStatus === st.id
+                              ? 'bg-emerald-500/10 text-emerald-455 border border-emerald-500/10'
+                              : 'text-slate-500 hover:text-slate-300 border border-transparent'
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                      Showing {bookingsData?.data?.length || 0} of {bookingsData?.total || 0}{' '}
+                      records
+                    </div>
+                  </div>
+
+                  {/* Bookings table */}
+                  {isBookingsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 gap-3">
+                      <Loader2 className="h-6 w-6 text-emerald-400 animate-spin" />
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        Synchronizing booking logs...
+                      </span>
+                    </div>
+                  ) : !bookingsData?.data || bookingsData.data.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center gap-1.5 border border-slate-900 rounded-[28px] bg-[#0d1425]/10">
+                      <Calendar className="h-8 w-8 text-slate-700" />
+                      <span className="text-xs font-bold text-slate-500">
+                        No reservations match this query.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-900/60 rounded-[24px] bg-[#0d1425]/10 backdrop-blur-3xl shadow-xl">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-900 text-[9px] font-black text-slate-500 uppercase tracking-widest bg-slate-950/20">
+                            <th className="p-4 pl-6">ID</th>
+                            <th className="p-4">Customer</th>
+                            <th className="p-4">Arena</th>
+                            <th className="p-4">Time Slot</th>
+                            <th className="p-4">Pricing</th>
+                            <th className="p-4">Status</th>
+                            <th className="p-4 pr-6 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-900/40 text-xs font-semibold text-slate-300">
+                          {bookingsData.data.map((b) => (
+                            <tr key={b.id} className="hover:bg-slate-900/10 transition-colors">
+                              {/* ID */}
+                              <td className="p-4 pl-6 font-mono text-[10px] text-slate-400">
+                                #{b.id.substring(0, 8)}...
+                              </td>
+                              {/* Customer */}
+                              <td className="p-4">
+                                <div className="flex flex-col">
+                                  <span className="text-white font-bold">
+                                    {b.user?.name || 'Unknown'}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500">
+                                    {b.user?.phone || 'N/A'}
+                                  </span>
+                                </div>
+                              </td>
+                              {/* Arena */}
+                              <td className="p-4">
+                                <span className="text-slate-200 font-bold">
+                                  {b.turf?.name || 'N/A'}
+                                </span>
+                              </td>
+                              {/* Time slot */}
+                              <td className="p-4">
+                                <div className="flex flex-col text-[10px] text-slate-450">
+                                  <span>
+                                    {b.slot?.date
+                                      ? new Date(b.slot.date).toLocaleDateString()
+                                      : 'N/A'}
+                                  </span>
+                                  <span className="text-emerald-450 font-bold">
+                                    {b.slot ? `${b.slot.startTime} - ${b.slot.endTime}` : 'N/A'}
+                                  </span>
+                                </div>
+                              </td>
+                              {/* Pricing */}
+                              <td className="p-4">
+                                <span className="text-white font-black">
+                                  ৳{(b.totalAmount || 0).toLocaleString()}
+                                </span>
+                              </td>
+                              {/* Status Badge */}
+                              <td className="p-4">
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                    b.status === 'COMPLETED'
+                                      ? 'bg-emerald-500/10 text-emerald-455 border border-emerald-500/20'
+                                      : b.status === 'CONFIRMED'
+                                        ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
+                                        : b.status === 'CANCELLED'
+                                          ? 'bg-rose-500/10 text-rose-455 border border-rose-500/20'
+                                          : 'bg-amber-500/10 text-amber-455 border border-amber-500/20'
+                                  }`}
+                                >
+                                  {b.status}
+                                </span>
+                              </td>
+                              {/* Actions */}
+                              <td className="p-4 pr-6 text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  {b.status === 'PENDING' || b.status === 'CONFIRMED' ? (
+                                    <button
+                                      onClick={() => completeBookingMutation.mutate(b.id)}
+                                      disabled={completeBookingMutation.isPending}
+                                      title="Manually set status to Completed"
+                                      className="h-8 px-3 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-455 border border-emerald-500/20 transition-all cursor-pointer disabled:opacity-40 active:scale-95 text-[9px] font-black uppercase tracking-widest flex items-center gap-1"
+                                    >
+                                      <CheckCircle className="h-3.5 w-3.5" />
+                                      Complete
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-600 font-bold uppercase tracking-wider mr-2">
+                                      Closed
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Pagination Footer */}
+                  {bookingsData?.pagination && bookingsData.pagination.totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-slate-900 pt-5">
+                      <Button
+                        onClick={() => setBookingsPage((prev) => Math.max(prev - 1, 1))}
+                        disabled={bookingsPage === 1}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Previous
+                      </Button>
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                        Page {bookingsPage} of {bookingsData.pagination.totalPages}
+                      </span>
+                      <Button
+                        onClick={() =>
+                          setBookingsPage((prev) =>
+                            Math.min(prev + 1, bookingsData.pagination.totalPages)
+                          )
+                        }
+                        disabled={bookingsPage === bookingsData.pagination.totalPages}
                         className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
                       >
                         Next
