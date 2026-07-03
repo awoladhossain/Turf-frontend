@@ -38,6 +38,7 @@ import {
 
 import { useAuth } from '@/hooks/useAuth';
 import adminService from '@/services/admin.service';
+import turfService from '@/services/turf.service';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
@@ -234,6 +235,25 @@ export default function AdminDashboardPage() {
     onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
       toast.error(err?.response?.data?.message || 'Failed to complete booking.');
     },
+  });
+
+  const [selectedAnalyticsTurfId, setSelectedAnalyticsTurfId] = useState<string>('');
+
+  // Fetch list of all turfs for analytics dropdown
+  const { data: turfsDropdownData } = useQuery({
+    queryKey: ['admin-all-turfs-dropdown'],
+    queryFn: () => turfService.getAllTurfs({ limit: 100 }),
+    enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'turfs',
+  });
+
+  const activeAnalyticsTurfId = selectedAnalyticsTurfId || turfsDropdownData?.data?.[0]?.id || '';
+
+  // Fetch Analytics for Selected Turf
+  const { data: turfAnalytics, isLoading: isTurfAnalyticsLoading } = useQuery({
+    queryKey: ['admin-turf-analytics', activeAnalyticsTurfId],
+    queryFn: () => adminService.getTurfAnalytics(activeAnalyticsTurfId),
+    enabled:
+      isAuthenticated && user?.role === 'ADMIN' && activeTab === 'turfs' && !!activeAnalyticsTurfId,
   });
 
   // Entrance animations on mount/auth load
@@ -1030,35 +1050,199 @@ export default function AdminDashboardPage() {
                 </motion.div>
               )}
 
-              {/* Placeholder Card for other tabs */}
-              {activeTab !== 'overview' && activeTab !== 'users' && (
+              {activeTab === 'turfs' && (
                 <motion.div
-                  key="other-tabs-placeholder"
+                  key="turfs"
                   initial={{ opacity: 0, y: 15 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -15 }}
-                  className="bg-[#0d1425]/10 border border-slate-900 rounded-[28px] p-12 flex flex-col items-center justify-center text-center space-y-4 min-h-[400px]"
+                  transition={{ duration: 0.25 }}
+                  className="space-y-6"
                 >
-                  <div className="h-14 w-14 rounded-full bg-emerald-500/5 flex items-center justify-center border border-emerald-500/10">
-                    <Loader2 className="h-6 w-6 text-emerald-400 animate-pulse" />
+                  {/* Selector Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-black text-white uppercase tracking-wider">
+                        Turf Analytics Panel
+                      </h3>
+                      <p className="text-[10px] text-slate-500 font-semibold">
+                        Select a facility to inspect booking patterns and financial yield
+                      </p>
+                    </div>
+
+                    <div className="relative max-w-xs w-full">
+                      <select
+                        value={activeAnalyticsTurfId}
+                        onChange={(e) => setSelectedAnalyticsTurfId(e.target.value)}
+                        className="w-full h-11 px-4 bg-[#0d1425]/45 hover:bg-slate-900 focus:bg-slate-900 border border-slate-900 hover:border-slate-800 focus:border-emerald-500/50 rounded-2xl text-xs text-white focus:outline-none transition-all cursor-pointer appearance-none"
+                      >
+                        {turfsDropdownData?.data?.map((t) => (
+                          <option key={t.id} value={t.id} className="bg-slate-950 text-white">
+                            {t.name} ({t.city})
+                          </option>
+                        ))}
+                      </select>
+                      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
+                        <ChevronRight className="h-4 w-4 rotate-90" />
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <h3 className="text-md font-black text-white uppercase tracking-wider">
-                      Module Initializing...
-                    </h3>
-                    <p className="text-xs text-slate-500 max-w-md">
-                      The requested admin module is currently being compiled and linked. Choose
-                      another tab or verify system logs in the Overview console.
-                    </p>
-                  </div>
-                  <Button
-                    onClick={() => setActiveTab('overview')}
-                    className="h-10 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs uppercase tracking-wider px-6 rounded-xl cursor-pointer"
-                  >
-                    Return to Overview
-                  </Button>
+
+                  {/* Loader / Content */}
+                  {isTurfAnalyticsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 gap-3">
+                      <Loader2 className="h-6 w-6 text-emerald-400 animate-spin" />
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        Analyzing turf telemetry data...
+                      </span>
+                    </div>
+                  ) : !turfAnalytics ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center gap-1.5 border border-slate-900 rounded-[28px] bg-[#0d1425]/10">
+                      <Trophy className="h-8 w-8 text-slate-700" />
+                      <span className="text-xs font-bold text-slate-500">
+                        No analytics records found for this turf.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {/* Metric Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {/* Bookings */}
+                        <div className="p-6 rounded-[24px] bg-[#0d1425]/20 border border-slate-900 hover:border-slate-800/80 transition-all duration-300 relative overflow-hidden group shadow-2xl">
+                          <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                            <Calendar className="h-16 w-16 text-emerald-400" />
+                          </div>
+                          <span className="text-[8px] font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                            Bookings Summary
+                          </span>
+                          <h3 className="text-3xl font-black text-white mt-3">
+                            {turfAnalytics.bookings.total || 0}
+                          </h3>
+                          <div className="mt-4 space-y-1.5 text-[10px] text-slate-400 font-bold">
+                            <div className="flex justify-between">
+                              <span>Completed</span>
+                              <span className="text-emerald-455">
+                                {turfAnalytics.bookings.completed || 0}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Cancelled</span>
+                              <span className="text-rose-455">
+                                {turfAnalytics.bookings.cancelled || 0}
+                              </span>
+                            </div>
+                            <div className="flex justify-between border-t border-slate-900/60 pt-1.5 text-[9px] uppercase tracking-wider text-slate-500">
+                              <span>Completion Rate</span>
+                              <span className="text-indigo-400">
+                                {turfAnalytics.bookings.completionRate || '0%'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Revenue */}
+                        <div className="p-6 rounded-[24px] bg-[#0d1425]/20 border border-slate-900 hover:border-slate-800/80 transition-all duration-300 relative overflow-hidden group shadow-2xl">
+                          <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                            <DollarSign className="h-16 w-16 text-emerald-400" />
+                          </div>
+                          <span className="text-[8px] font-black text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                            Turf Revenue
+                          </span>
+                          <h3 className="text-3xl font-black text-emerald-405 mt-3">
+                            ৳{(turfAnalytics.revenue.total || 0).toLocaleString()}
+                          </h3>
+                          <p className="text-[10px] text-slate-400 mt-2 font-bold">
+                            Gross financial yield processed from completed reservations at this
+                            arena.
+                          </p>
+                        </div>
+
+                        {/* Ratings */}
+                        <div className="p-6 rounded-[24px] bg-[#0d1425]/20 border border-slate-900 hover:border-slate-800/80 transition-all duration-300 relative overflow-hidden group shadow-2xl">
+                          <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                            <Trophy className="h-16 w-16 text-amber-400" />
+                          </div>
+                          <span className="text-[8px] font-black text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-md uppercase tracking-wider">
+                            Customer Rating
+                          </span>
+                          <h3 className="text-3xl font-black text-white mt-3 flex items-baseline gap-1">
+                            <span>{Number(turfAnalytics.rating.average || 0).toFixed(1)}</span>
+                            <span className="text-xs text-slate-500">/ 5.0</span>
+                          </h3>
+                          <p className="text-[10px] text-slate-400 mt-2 font-bold">
+                            Based on {turfAnalytics.rating.total || 0} reviews left by turf sync
+                            players.
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Popular Slots Section */}
+                      <div className="p-6 rounded-[28px] border border-slate-900 bg-[#0d1425]/10 backdrop-blur-3xl shadow-xl">
+                        <h4 className="text-xs font-black text-white uppercase tracking-wider mb-4">
+                          Popular Booking Slot IDs
+                        </h4>
+                        {!turfAnalytics.popularSlots?.length ? (
+                          <p className="text-xs text-slate-500">
+                            No booking slot data recorded yet.
+                          </p>
+                        ) : (
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                            {turfAnalytics.popularSlots.map((ps, idx) => (
+                              <div
+                                key={ps.slotId || idx}
+                                className="p-4 rounded-xl border border-slate-900 bg-[#070c19]/50 flex flex-col justify-between"
+                              >
+                                <span className="text-[9px] font-black text-slate-500 uppercase tracking-wider">
+                                  Slot Rank #{idx + 1}
+                                </span>
+                                <span className="text-xs font-mono text-emerald-450 mt-1 truncate">
+                                  {ps.slotId.substring(0, 12)}...
+                                </span>
+                                <span className="text-[10px] text-slate-400 font-bold mt-2">
+                                  {ps._count?.slotId || 0} bookings
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </motion.div>
               )}
+
+              {/* Placeholder Card for other tabs */}
+              {activeTab !== 'overview' &&
+                activeTab !== 'users' &&
+                activeTab !== 'bookings' &&
+                activeTab !== 'turfs' && (
+                  <motion.div
+                    key="other-tabs-placeholder"
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -15 }}
+                    className="bg-[#0d1425]/10 border border-slate-900 rounded-[28px] p-12 flex flex-col items-center justify-center text-center space-y-4 min-h-[400px]"
+                  >
+                    <div className="h-14 w-14 rounded-full bg-emerald-500/5 flex items-center justify-center border border-emerald-500/10">
+                      <Loader2 className="h-6 w-6 text-emerald-400 animate-pulse" />
+                    </div>
+                    <div className="space-y-2">
+                      <h3 className="text-md font-black text-white uppercase tracking-wider">
+                        Module Initializing...
+                      </h3>
+                      <p className="text-xs text-slate-500 max-w-md">
+                        The requested admin module is currently being compiled and linked. Choose
+                        another tab or verify system logs in the Overview console.
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => setActiveTab('overview')}
+                      className="h-10 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs uppercase tracking-wider px-6 rounded-xl cursor-pointer"
+                    >
+                      Return to Overview
+                    </Button>
+                  </motion.div>
+                )}
             </AnimatePresence>
           )}
         </div>
