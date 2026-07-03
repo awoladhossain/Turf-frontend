@@ -265,6 +265,16 @@ export default function AdminDashboardPage() {
     enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'payments',
   });
 
+  const [logsPage, setLogsPage] = useState<number>(1);
+  const [logsSearch, setLogsSearch] = useState<string>('');
+
+  // Fetch Audit Logs
+  const { data: logsData, isLoading: isLogsLoading } = useQuery({
+    queryKey: ['admin-audit-logs', logsPage, logsSearch],
+    queryFn: () => adminService.getAuditLogs({ page: logsPage, limit: 10, search: logsSearch }),
+    enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'audit-logs',
+  });
+
   // Entrance animations on mount/auth load
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'ADMIN') return;
@@ -1392,12 +1402,151 @@ export default function AdminDashboardPage() {
                 </motion.div>
               )}
 
+              {activeTab === 'audit-logs' && (
+                <motion.div
+                  key="audit-logs"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -15 }}
+                  transition={{ duration: 0.25 }}
+                  className="space-y-6"
+                >
+                  {/* Search Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="relative max-w-sm w-full">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                      <input
+                        type="text"
+                        placeholder="Search logs by action or details..."
+                        value={logsSearch}
+                        onChange={(e) => {
+                          setLogsSearch(e.target.value);
+                          setLogsPage(1);
+                        }}
+                        className="w-full h-11 pl-10 pr-4 bg-[#0d1425]/45 hover:bg-slate-900 focus:bg-slate-900 border border-slate-900 hover:border-slate-800 focus:border-emerald-500/50 rounded-2xl text-xs text-white placeholder-slate-500 focus:outline-none transition-all"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                      <span className="text-[10px] text-slate-550 font-bold uppercase tracking-wider">
+                        Telemetry Logger Active
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Logs Table */}
+                  {isLogsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 gap-3">
+                      <Loader2 className="h-6 w-6 text-emerald-400 animate-spin" />
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        Querying audit ledger...
+                      </span>
+                    </div>
+                  ) : !logsData?.data || logsData.data.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center gap-1.5 border border-slate-900 rounded-[28px] bg-[#0d1425]/10">
+                      <FileText className="h-8 w-8 text-slate-700" />
+                      <span className="text-xs font-bold text-slate-500">
+                        No security logs match your search.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-900/60 rounded-[24px] bg-[#0d1425]/10 backdrop-blur-3xl shadow-xl">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-900 text-[9px] font-black text-slate-500 uppercase tracking-widest bg-slate-950/20">
+                            <th className="p-4 pl-6">Timestamp</th>
+                            <th className="p-4">Administrator</th>
+                            <th className="p-4">Action</th>
+                            <th className="p-4">Target Node</th>
+                            <th className="p-4 pr-6 text-right">Details Payload</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-900/40 text-xs font-semibold text-slate-300">
+                          {logsData.data.map((log) => (
+                            <tr key={log.id} className="hover:bg-slate-900/10 transition-colors">
+                              {/* Timestamp */}
+                              <td className="p-4 pl-6 text-slate-400 font-bold">
+                                {new Date(log.createdAt).toLocaleString()}
+                              </td>
+                              {/* Administrator */}
+                              <td className="p-4">
+                                <div className="flex flex-col">
+                                  <span className="text-white font-bold">
+                                    {log.admin?.name || 'System'}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500">
+                                    {log.admin?.email || 'system@turfsync.com'}
+                                  </span>
+                                </div>
+                              </td>
+                              {/* Action */}
+                              <td className="p-4">
+                                <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                                  {log.action}
+                                </span>
+                              </td>
+                              {/* Target Node */}
+                              <td className="p-4">
+                                {log.targetType ? (
+                                  <div className="flex flex-col text-[10px] font-bold">
+                                    <span className="text-slate-200">{log.targetType}</span>
+                                    <span className="text-slate-500 font-mono">
+                                      {log.targetId?.substring(0, 8)}...
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-600 italic">Global</span>
+                                )}
+                              </td>
+                              {/* Details Payload */}
+                              <td className="p-4 pr-6 text-right font-mono text-[10px] text-slate-500 max-w-[280px] truncate">
+                                {log.details ? (
+                                  JSON.stringify(log.details)
+                                ) : (
+                                  <span className="text-slate-700 italic">None</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Pagination Footer */}
+                  {logsData?.meta && logsData.meta.totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-slate-900 pt-5">
+                      <Button
+                        onClick={() => setLogsPage((prev) => Math.max(prev - 1, 1))}
+                        disabled={logsPage === 1}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Previous
+                      </Button>
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                        Page {logsPage} of {logsData.meta.totalPages}
+                      </span>
+                      <Button
+                        onClick={() =>
+                          setLogsPage((prev) => Math.min(prev + 1, logsData.meta.totalPages))
+                        }
+                        disabled={logsPage === logsData.meta.totalPages}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
               {/* Placeholder Card for other tabs */}
               {activeTab !== 'overview' &&
                 activeTab !== 'users' &&
                 activeTab !== 'bookings' &&
                 activeTab !== 'turfs' &&
-                activeTab !== 'payments' && (
+                activeTab !== 'payments' &&
+                activeTab !== 'audit-logs' && (
                   <motion.div
                     key="other-tabs-placeholder"
                     initial={{ opacity: 0, y: 15 }}
