@@ -152,6 +152,20 @@ export default function AdminDashboardPage() {
     enabled: isAuthenticated && user?.role === 'ADMIN',
   });
 
+  const [usersPage, setUsersPage] = useState<number>(1);
+  const [usersSearch, setUsersSearch] = useState<string>('');
+
+  // Fetch Users
+  const {
+    data: usersData,
+    isLoading: isUsersLoading,
+    refetch: refetchUsers,
+  } = useQuery({
+    queryKey: ['admin-users', usersPage, usersSearch],
+    queryFn: () => adminService.getAllUsers({ page: usersPage, limit: 10, search: usersSearch }),
+    enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'users',
+  });
+
   // Entrance animations on mount/auth load
   useEffect(() => {
     if (!isAuthenticated || user?.role !== 'ADMIN') return;
@@ -576,8 +590,160 @@ export default function AdminDashboardPage() {
                 </motion.div>
               )}
 
+              {activeTab === 'users' && (
+                <motion.div
+                  key="users"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -15 }}
+                  transition={{ duration: 0.25 }}
+                  className="space-y-6"
+                >
+                  {/* Search and Telemetry Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="relative max-w-sm w-full">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                      <input
+                        type="text"
+                        placeholder="Search by name, email, phone..."
+                        value={usersSearch}
+                        onChange={(e) => {
+                          setUsersSearch(e.target.value);
+                          setUsersPage(1);
+                        }}
+                        className="w-full h-11 pl-10 pr-4 bg-[#0d1425]/45 hover:bg-slate-900 focus:bg-slate-900 border border-slate-900 hover:border-slate-800 focus:border-emerald-500/50 rounded-2xl text-xs text-white placeholder-slate-500 focus:outline-none transition-all"
+                      />
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                      Showing {usersData?.data?.length || 0} of {usersData?.total || 0} accounts
+                    </div>
+                  </div>
+
+                  {/* Users Table / List */}
+                  {isUsersLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 gap-3">
+                      <Loader2 className="h-6 w-6 text-emerald-400 animate-spin" />
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        Querying auth ledger...
+                      </span>
+                    </div>
+                  ) : !usersData?.data || usersData.data.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center gap-1.5 border border-slate-900 rounded-[28px] bg-[#0d1425]/10">
+                      <Users className="h-8 w-8 text-slate-700" />
+                      <span className="text-xs font-bold text-slate-500">
+                        No user records matched your criteria.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-900/60 rounded-[24px] bg-[#0d1425]/10 backdrop-blur-3xl shadow-xl">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-900 text-[9px] font-black text-slate-500 uppercase tracking-widest bg-slate-950/20">
+                            <th className="p-4 pl-6">Profile</th>
+                            <th className="p-4">Contact</th>
+                            <th className="p-4">Authorization</th>
+                            <th className="p-4">Verification</th>
+                            <th className="p-4">Telemetry</th>
+                            <th className="p-4 pr-6 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-900/40 text-xs font-semibold text-slate-300">
+                          {usersData.data.map((u) => (
+                            <tr key={u.id} className="hover:bg-slate-900/10 transition-colors">
+                              {/* Profile */}
+                              <td className="p-4 pl-6 flex items-center gap-3">
+                                <div className="h-8 w-8 rounded-full bg-gradient-to-br from-emerald-500/20 to-indigo-500/25 flex items-center justify-center text-[10px] font-black text-white border border-slate-800 uppercase">
+                                  {u.name.substring(0, 2)}
+                                </div>
+                                <div className="flex flex-col">
+                                  <span className="text-white font-bold">{u.name}</span>
+                                  <span className="text-[10px] text-slate-500">{u.email}</span>
+                                </div>
+                              </td>
+                              {/* Contact */}
+                              <td className="p-4">
+                                <span className="text-slate-400 font-bold">{u.phone || 'N/A'}</span>
+                              </td>
+                              {/* Authorization Role */}
+                              <td className="p-4">
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                    u.role === 'ADMIN'
+                                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                                      : 'bg-slate-900 text-slate-400 border border-slate-800'
+                                  }`}
+                                >
+                                  {u.role}
+                                </span>
+                              </td>
+                              {/* Verification status */}
+                              <td className="p-4">
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
+                                    u.isVerified
+                                      ? 'bg-emerald-500/10 text-emerald-455 border border-emerald-500/20'
+                                      : 'bg-rose-500/10 text-rose-455 border border-rose-500/20'
+                                  }`}
+                                >
+                                  {u.isVerified ? 'Verified' : 'Pending'}
+                                </span>
+                              </td>
+                              {/* Telemetry (Joined / Booking Count) */}
+                              <td className="p-4">
+                                <div className="flex flex-col text-[10px] text-slate-500 font-bold">
+                                  <span>Joined {new Date(u.createdAt).toLocaleDateString()}</span>
+                                  <span>{u._count?.bookings || 0} reservations</span>
+                                </div>
+                              </td>
+                              {/* Actions (placeholder buttons for Feature 4) */}
+                              <td className="p-4 pr-6 text-right">
+                                <div className="flex items-center justify-end gap-2">
+                                  <button
+                                    disabled
+                                    className="px-2.5 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest bg-slate-900 text-slate-500 border border-slate-800 cursor-not-allowed"
+                                  >
+                                    Actions Pending
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Pagination Footer */}
+                  {usersData?.pagination && usersData.pagination.totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-slate-900 pt-5">
+                      <Button
+                        onClick={() => setUsersPage((prev) => Math.max(prev - 1, 1))}
+                        disabled={usersPage === 1}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Previous
+                      </Button>
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                        Page {usersPage} of {usersData.pagination.totalPages}
+                      </span>
+                      <Button
+                        onClick={() =>
+                          setUsersPage((prev) =>
+                            Math.min(prev + 1, usersData.pagination.totalPages)
+                          )
+                        }
+                        disabled={usersPage === usersData.pagination.totalPages}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
               {/* Placeholder Card for other tabs */}
-              {activeTab !== 'overview' && (
+              {activeTab !== 'overview' && activeTab !== 'users' && (
                 <motion.div
                   key="other-tabs-placeholder"
                   initial={{ opacity: 0, y: 15 }}
