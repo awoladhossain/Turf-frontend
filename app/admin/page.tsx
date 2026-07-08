@@ -28,11 +28,17 @@ import {
   UserX,
   UserPlus,
   RefreshCw,
+  Ticket,
+  Percent,
+  Trash2,
+  Edit,
+  Plus,
 } from 'lucide-react';
 
 import { useAuth } from '@/hooks/useAuth';
 import adminService from '@/services/admin.service';
 import turfService from '@/services/turf.service';
+import couponService from '@/services/coupon.service';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
@@ -115,7 +121,7 @@ const CustomRevenueTooltip = ({ active, payload, label }: CustomTooltipProps) =>
   return null;
 };
 
-type TabType = 'overview' | 'users' | 'bookings' | 'turfs' | 'payments' | 'audit-logs';
+type TabType = 'overview' | 'users' | 'bookings' | 'turfs' | 'payments' | 'coupons' | 'audit-logs';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -256,6 +262,142 @@ export default function AdminDashboardPage() {
     queryKey: ['admin-audit-logs', logsPage],
     queryFn: () => adminService.getAuditLogs({ page: logsPage, limit: 10 }),
     enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'audit-logs',
+  });
+
+  const [couponsPage, setCouponsPage] = useState<number>(1);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState<boolean>(false);
+  const [selectedCoupon, setSelectedCoupon] = useState<
+    import('@/types/coupon.types').Coupon | null
+  >(null);
+
+  // Create/Edit Form State
+  const [formCode, setFormCode] = useState<string>('');
+  const [formDescription, setFormDescription] = useState<string>('');
+  const [formDiscountType, setFormDiscountType] = useState<'PERCENTAGE' | 'FIXED'>('PERCENTAGE');
+  const [formDiscountValue, setFormDiscountValue] = useState<number>(0);
+  const [formMinOrderAmount, setFormMinOrderAmount] = useState<number>(0);
+  const [formMaxDiscountAmount, setFormMaxDiscountAmount] = useState<number>(0);
+  const [formUsageLimit, setFormUsageLimit] = useState<string>('');
+  const [formUserUsageLimit, setFormUserUsageLimit] = useState<number>(1);
+  const [formValidFrom, setFormValidFrom] = useState<string>('');
+  const [formValidUntil, setFormValidUntil] = useState<string>('');
+  const [formIsActive, setFormIsActive] = useState<boolean>(true);
+
+  const resetCouponForm = (coupon?: import('@/types/coupon.types').Coupon) => {
+    if (coupon) {
+      setFormCode(coupon.code);
+      setFormDescription(coupon.description || '');
+      setFormDiscountType(coupon.discountType);
+      setFormDiscountValue(coupon.discountValue);
+      setFormMinOrderAmount(coupon.minOrderAmount);
+      setFormMaxDiscountAmount(coupon.maxDiscountAmount);
+      setFormUsageLimit(coupon.usageLimit?.toString() || '');
+      setFormUserUsageLimit(coupon.userUsageLimit);
+      // Format validFrom and validUntil for datetime-local inputs (YYYY-MM-DDTHH:MM)
+      const formatDateForInput = (isoString: string) => {
+        try {
+          const date = new Date(isoString);
+          return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+            .toISOString()
+            .slice(0, 16);
+        } catch {
+          return '';
+        }
+      };
+      setFormValidFrom(formatDateForInput(coupon.validFrom));
+      setFormValidUntil(formatDateForInput(coupon.validUntil));
+      setFormIsActive(coupon.isActive);
+    } else {
+      setFormCode('');
+      setFormDescription('');
+      setFormDiscountType('PERCENTAGE');
+      setFormDiscountValue(0);
+      setFormMinOrderAmount(0);
+      setFormMaxDiscountAmount(0);
+      setFormUsageLimit('');
+      setFormUserUsageLimit(1);
+      // Set default validFrom to now and validUntil to 30 days later
+      const now = new Date();
+      const thirtyDaysLater = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const formatDateForInput = (date: Date) => {
+        return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 16);
+      };
+      setFormValidFrom(formatDateForInput(now));
+      setFormValidUntil(formatDateForInput(thirtyDaysLater));
+      setFormIsActive(true);
+    }
+  };
+
+  // Fetch Coupons
+  const { data: couponsData, isLoading: isCouponsLoading } = useQuery({
+    queryKey: ['admin-coupons', couponsPage],
+    queryFn: () => couponService.getAllCoupons({ page: couponsPage, limit: 10 }),
+    enabled: isAuthenticated && user?.role === 'ADMIN' && activeTab === 'coupons',
+  });
+
+  // Toggle status
+  const toggleCouponStatusMutation = useMutation({
+    mutationFn: (couponId: string) => couponService.toggleCouponActive(couponId),
+    onSuccess: (updatedCoupon) => {
+      toast.success(`Coupon ${updatedCoupon.code} active status updated!`);
+      queryClient.invalidateQueries({ queryKey: ['admin-coupons'] });
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to update coupon status.');
+    },
+  });
+
+  // Delete Coupon
+  const deleteCouponMutation = useMutation({
+    mutationFn: (couponId: string) => couponService.deleteCoupon(couponId),
+    onSuccess: () => {
+      toast.success(`Coupon deleted successfully!`);
+      queryClient.invalidateQueries({ queryKey: ['admin-coupons'] });
+      setIsDeleteModalOpen(false);
+      setSelectedCoupon(null);
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to delete coupon.');
+    },
+  });
+
+  // Create Coupon
+  const createCouponMutation = useMutation({
+    mutationFn: (dto: import('@/types/coupon.types').CreateCouponDto) =>
+      couponService.createCoupon(dto),
+    onSuccess: (newCoupon) => {
+      toast.success(`Coupon ${newCoupon.code} created successfully! 🎟️`);
+      queryClient.invalidateQueries({ queryKey: ['admin-coupons'] });
+      setIsCreateModalOpen(false);
+      resetCouponForm();
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to create coupon.');
+    },
+  });
+
+  // Update Coupon
+  const updateCouponMutation = useMutation({
+    mutationFn: ({
+      id,
+      dto,
+    }: {
+      id: string;
+      dto: Partial<import('@/types/coupon.types').CreateCouponDto>;
+    }) => couponService.updateCoupon(id, dto),
+    onSuccess: (updatedCoupon) => {
+      toast.success(`Coupon ${updatedCoupon.code} updated successfully! 🎟️`);
+      queryClient.invalidateQueries({ queryKey: ['admin-coupons'] });
+      setIsEditModalOpen(false);
+      setSelectedCoupon(null);
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to update coupon.');
+    },
   });
 
   // Entrance animations on mount/auth load
@@ -444,6 +586,7 @@ export default function AdminDashboardPage() {
             { id: 'bookings', label: 'Bookings List', icon: Calendar },
             { id: 'turfs', label: 'Turf Analytics', icon: Trophy },
             { id: 'payments', label: 'Payments & Revenue', icon: DollarSign },
+            { id: 'coupons', label: 'Coupons Management', icon: Ticket },
             { id: 'audit-logs', label: 'System Audit Logs', icon: FileText },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1501,12 +1644,232 @@ export default function AdminDashboardPage() {
                 </motion.div>
               )}
 
+              {activeTab === 'coupons' && (
+                <motion.div
+                  key="coupons"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -15 }}
+                  transition={{ duration: 0.25 }}
+                  className="space-y-6"
+                >
+                  {/* Header Actions */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <h2 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+                        <Ticket className="h-4.5 w-4.5 text-emerald-450" />
+                        Coupons Registry
+                      </h2>
+                      <p className="text-[10px] text-slate-500 font-bold">
+                        Create, edit, toggle active status, and track usage limits for promotional
+                        booking coupons.
+                      </p>
+                    </div>
+                    <Button
+                      onClick={() => {
+                        resetCouponForm();
+                        setIsCreateModalOpen(true);
+                      }}
+                      className="h-10 px-4 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white rounded-xl flex items-center gap-2 cursor-pointer transition-all self-start sm:self-center"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Create Coupon
+                    </Button>
+                  </div>
+
+                  {/* Coupons Table */}
+                  {isCouponsLoading ? (
+                    <div className="flex flex-col items-center justify-center py-20 gap-3">
+                      <Loader2 className="h-6 w-6 text-emerald-450 animate-spin" />
+                      <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
+                        Querying coupon ledger...
+                      </span>
+                    </div>
+                  ) : !couponsData?.data || couponsData.data.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 text-center gap-1.5 border border-slate-900 rounded-[28px] bg-[#0d1425]/10">
+                      <Ticket className="h-8 w-8 text-slate-700" />
+                      <span className="text-xs font-bold text-slate-500">
+                        No coupons found. Create one to get started!
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto border border-slate-900/60 rounded-[24px] bg-[#0d1425]/10 backdrop-blur-3xl shadow-xl">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-900 text-[9px] font-black text-slate-500 uppercase tracking-widest bg-slate-950/20">
+                            <th className="p-4 pl-6">Code & Details</th>
+                            <th className="p-4">Discount</th>
+                            <th className="p-4">Criteria</th>
+                            <th className="p-4">Usage Tracker</th>
+                            <th className="p-4">Validity</th>
+                            <th className="p-4">Status</th>
+                            <th className="p-4 pr-6 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-900/40 text-xs font-semibold text-slate-300">
+                          {couponsData.data.map((c) => {
+                            const isExpired = new Date(c.validUntil) < new Date();
+                            return (
+                              <tr key={c.id} className="hover:bg-slate-900/10 transition-colors">
+                                {/* Code & details */}
+                                <td className="p-4 pl-6">
+                                  <div className="flex flex-col">
+                                    <span className="text-white font-black tracking-wider uppercase flex items-center gap-1.5">
+                                      <Ticket className="h-3.5 w-3.5 text-emerald-450" />
+                                      {c.code}
+                                    </span>
+                                    <span className="text-[10px] text-slate-500 max-w-[200px] truncate">
+                                      {c.description || 'No description'}
+                                    </span>
+                                  </div>
+                                </td>
+                                {/* Discount */}
+                                <td className="p-4">
+                                  <div className="flex items-center gap-1 text-emerald-400 font-bold">
+                                    {c.discountType === 'PERCENTAGE' ? (
+                                      <>
+                                        <Percent className="h-3.5 w-3.5" />
+                                        <span>{c.discountValue}% Off</span>
+                                      </>
+                                    ) : (
+                                      <span>৳{c.discountValue} Flat</span>
+                                    )}
+                                  </div>
+                                </td>
+                                {/* Criteria */}
+                                <td className="p-4">
+                                  <div className="flex flex-col text-[10px] text-slate-400">
+                                    <span>Min Spend: ৳{c.minOrderAmount}</span>
+                                    {c.discountType === 'PERCENTAGE' && (
+                                      <span>Max Cap: ৳{c.maxDiscountAmount}</span>
+                                    )}
+                                  </div>
+                                </td>
+                                {/* Usage */}
+                                <td className="p-4">
+                                  <div className="flex flex-col text-[10px] text-slate-450">
+                                    <span>
+                                      Usages: {c._count?.usages || 0} / {c.usageLimit || '∞'}
+                                    </span>
+                                    <span>User Limit: {c.userUsageLimit}</span>
+                                  </div>
+                                </td>
+                                {/* Validity */}
+                                <td className="p-4">
+                                  <div className="flex flex-col text-[10px] text-slate-500">
+                                    <span>From: {new Date(c.validFrom).toLocaleDateString()}</span>
+                                    <span>
+                                      Until: {new Date(c.validUntil).toLocaleDateString()}
+                                    </span>
+                                  </div>
+                                </td>
+                                {/* Status */}
+                                <td className="p-4">
+                                  {isExpired ? (
+                                    <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                                      Expired
+                                    </span>
+                                  ) : c.isActive ? (
+                                    <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                      Active
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-900 text-slate-500 border border-slate-800">
+                                      Paused
+                                    </span>
+                                  )}
+                                </td>
+                                {/* Actions */}
+                                <td className="p-4 pr-6 text-right">
+                                  <div className="flex items-center justify-end gap-2">
+                                    {/* Toggle Active status */}
+                                    <button
+                                      onClick={() => toggleCouponStatusMutation.mutate(c.id)}
+                                      disabled={toggleCouponStatusMutation.isPending || isExpired}
+                                      title={c.isActive ? 'Pause Coupon' : 'Activate Coupon'}
+                                      className={`p-2 rounded-lg border transition-all cursor-pointer disabled:opacity-40 active:scale-95 flex items-center justify-center ${
+                                        c.isActive
+                                          ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/20'
+                                          : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/20'
+                                      }`}
+                                    >
+                                      {toggleCouponStatusMutation.isPending ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : c.isActive ? (
+                                        <UserX className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <UserCheck className="h-3.5 w-3.5" />
+                                      )}
+                                    </button>
+
+                                    {/* Edit Coupon */}
+                                    <button
+                                      onClick={() => {
+                                        setSelectedCoupon(c);
+                                        resetCouponForm(c);
+                                        setIsEditModalOpen(true);
+                                      }}
+                                      title="Edit Coupon"
+                                      className="p-2 rounded-lg border bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center"
+                                    >
+                                      <Edit className="h-3.5 w-3.5" />
+                                    </button>
+
+                                    {/* Delete Coupon */}
+                                    <button
+                                      onClick={() => {
+                                        setSelectedCoupon(c);
+                                        setIsDeleteModalOpen(true);
+                                      }}
+                                      title="Delete Coupon"
+                                      className="p-2 rounded-lg border bg-rose-500/10 border-rose-500/20 text-rose-455 hover:bg-rose-500/20 transition-all cursor-pointer active:scale-95 flex items-center justify-center"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Pagination */}
+                  {couponsData && couponsData.meta.totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-slate-900 pt-5">
+                      <Button
+                        onClick={() => setCouponsPage((prev) => Math.max(prev - 1, 1))}
+                        disabled={couponsPage === 1}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Previous
+                      </Button>
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                        Page {couponsPage} of {couponsData.meta.totalPages}
+                      </span>
+                      <Button
+                        onClick={() =>
+                          setCouponsPage((prev) => Math.min(prev + 1, couponsData.meta.totalPages))
+                        }
+                        disabled={couponsPage === couponsData.meta.totalPages}
+                        className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
               {/* Placeholder Card for other tabs */}
               {activeTab !== 'overview' &&
                 activeTab !== 'users' &&
                 activeTab !== 'bookings' &&
                 activeTab !== 'turfs' &&
                 activeTab !== 'payments' &&
+                activeTab !== 'coupons' &&
                 activeTab !== 'audit-logs' && (
                   <motion.div
                     key="other-tabs-placeholder"
@@ -1539,6 +1902,542 @@ export default function AdminDashboardPage() {
           )}
         </div>
       </div>
+
+      {/* Create Coupon Modal */}
+      <AnimatePresence>
+        {isCreateModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsCreateModalOpen(false)}
+              className="absolute inset-0 bg-[#050811]/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative z-10 w-full max-w-xl p-6 sm:p-8 rounded-[28px] bg-[#0d1425] border border-slate-800 shadow-2xl text-left space-y-6 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="border-b border-slate-900 pb-3 flex items-center justify-between">
+                <h3 className="text-md font-black text-white uppercase tracking-wider flex items-center gap-2">
+                  <Ticket className="h-5 w-5 text-emerald-450" />
+                  Create New Coupon
+                </h3>
+                <button
+                  onClick={() => setIsCreateModalOpen(false)}
+                  className="text-slate-500 hover:text-white transition-colors font-bold text-xs uppercase"
+                >
+                  Close
+                </button>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  createCouponMutation.mutate({
+                    code: formCode.trim().toUpperCase(),
+                    description: formDescription.trim() || undefined,
+                    discountType: formDiscountType,
+                    discountValue: Number(formDiscountValue),
+                    minOrderAmount: Number(formMinOrderAmount),
+                    maxDiscountAmount: Number(formMaxDiscountAmount),
+                    usageLimit: formUsageLimit ? Number(formUsageLimit) : undefined,
+                    userUsageLimit: Number(formUserUsageLimit),
+                    validFrom: new Date(formValidFrom).toISOString(),
+                    validUntil: new Date(formValidUntil).toISOString(),
+                    isActive: formIsActive,
+                  });
+                }}
+                className="space-y-4 text-xs font-semibold text-slate-300"
+              >
+                {/* Coupon Code */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Coupon Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formCode}
+                      onChange={(e) => setFormCode(e.target.value)}
+                      placeholder="e.g. SUMMER50"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-650"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Discount Type
+                    </label>
+                    <select
+                      value={formDiscountType}
+                      onChange={(e) =>
+                        setFormDiscountType(e.target.value as 'PERCENTAGE' | 'FIXED')
+                      }
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-[#0d1425] text-xs font-semibold text-white focus:border-emerald-500/25 outline-none"
+                    >
+                      <option value="PERCENTAGE">PERCENTAGE (%)</option>
+                      <option value="FIXED">FIXED (৳)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <div className="space-y-1.5">
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                    Description
+                  </label>
+                  <input
+                    type="text"
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    placeholder="e.g. Get 50% discount on summer booking slots"
+                    className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-650"
+                  />
+                </div>
+
+                {/* Discount Value, Min Order, Max Discount */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Discount Value
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={formDiscountValue}
+                      onChange={(e) => setFormDiscountValue(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Min Order Amount
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={formMinOrderAmount}
+                      onChange={(e) => setFormMinOrderAmount(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Max Discount Amount
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={formMaxDiscountAmount}
+                      onChange={(e) => setFormMaxDiscountAmount(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Usage Limits */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Total Usage Limit (Optional)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={formUsageLimit}
+                      onChange={(e) => setFormUsageLimit(e.target.value)}
+                      placeholder="Unlimited if empty"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-650"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Usage Limit Per User
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      value={formUserUsageLimit}
+                      onChange={(e) => setFormUserUsageLimit(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Validity Dates */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Valid From
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={formValidFrom}
+                      onChange={(e) => setFormValidFrom(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-[#0d1425] text-xs font-semibold text-white focus:border-emerald-500/25 outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Valid Until
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={formValidUntil}
+                      onChange={(e) => setFormValidUntil(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-[#0d1425] text-xs font-semibold text-white focus:border-emerald-500/25 outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Is Active Status checkbox */}
+                <div className="flex items-center gap-2 pt-2">
+                  <input
+                    type="checkbox"
+                    id="formIsActiveCreate"
+                    checked={formIsActive}
+                    onChange={(e) => setFormIsActive(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-800 bg-[#050811] text-emerald-500 focus:ring-0 cursor-pointer"
+                  />
+                  <label
+                    htmlFor="formIsActiveCreate"
+                    className="text-[10px] font-black text-slate-400 uppercase tracking-wider cursor-pointer"
+                  >
+                    Active on Creation
+                  </label>
+                </div>
+
+                {/* Submit actions */}
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-900">
+                  <Button
+                    type="button"
+                    onClick={() => setIsCreateModalOpen(false)}
+                    className="h-10 px-5 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-355 text-[10px] font-black uppercase tracking-widest rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={createCouponMutation.isPending}
+                    className="h-10 px-5 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white text-[10px] font-black uppercase tracking-widest rounded-xl cursor-pointer disabled:opacity-50"
+                  >
+                    {createCouponMutation.isPending ? 'Creating...' : 'Create Coupon'}
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Coupon Modal */}
+      <AnimatePresence>
+        {isEditModalOpen && selectedCoupon && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsEditModalOpen(false)}
+              className="absolute inset-0 bg-[#050811]/80 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative z-10 w-full max-w-xl p-6 sm:p-8 rounded-[28px] bg-[#0d1425] border border-slate-800 shadow-2xl text-left space-y-6 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="border-b border-slate-900 pb-3 flex items-center justify-between">
+                <h3 className="text-md font-black text-white uppercase tracking-wider flex items-center gap-2">
+                  <Ticket className="h-5 w-5 text-emerald-450" />
+                  Edit Coupon ({selectedCoupon.code})
+                </h3>
+                <button
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="text-slate-500 hover:text-white transition-colors font-bold text-xs uppercase"
+                >
+                  Close
+                </button>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateCouponMutation.mutate({
+                    id: selectedCoupon.id,
+                    dto: {
+                      code: formCode.trim().toUpperCase(),
+                      description: formDescription.trim() || undefined,
+                      discountType: formDiscountType,
+                      discountValue: Number(formDiscountValue),
+                      minOrderAmount: Number(formMinOrderAmount),
+                      maxDiscountAmount: Number(formMaxDiscountAmount),
+                      usageLimit: formUsageLimit ? Number(formUsageLimit) : undefined,
+                      userUsageLimit: Number(formUserUsageLimit),
+                      validFrom: new Date(formValidFrom).toISOString(),
+                      validUntil: new Date(formValidUntil).toISOString(),
+                      isActive: formIsActive,
+                    },
+                  });
+                }}
+                className="space-y-4 text-xs font-semibold text-slate-300"
+              >
+                {/* Coupon Code */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Coupon Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formCode}
+                      onChange={(e) => setFormCode(e.target.value)}
+                      placeholder="e.g. SUMMER50"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-650"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Discount Type
+                    </label>
+                    <select
+                      value={formDiscountType}
+                      onChange={(e) =>
+                        setFormDiscountType(e.target.value as 'PERCENTAGE' | 'FIXED')
+                      }
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-[#0d1425] text-xs font-semibold text-white focus:border-emerald-500/25 outline-none"
+                    >
+                      <option value="PERCENTAGE">PERCENTAGE (%)</option>
+                      <option value="FIXED">FIXED (৳)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <div className="space-y-1.5">
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                    Description
+                  </label>
+                  <input
+                    type="text"
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    placeholder="e.g. Get 50% discount on summer booking slots"
+                    className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-650"
+                  />
+                </div>
+
+                {/* Discount Value, Min Order, Max Discount */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Discount Value
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={formDiscountValue}
+                      onChange={(e) => setFormDiscountValue(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Min Order Amount
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={formMinOrderAmount}
+                      onChange={(e) => setFormMinOrderAmount(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Max Discount Amount
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={formMaxDiscountAmount}
+                      onChange={(e) => setFormMaxDiscountAmount(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Usage Limits */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Total Usage Limit (Optional)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={formUsageLimit}
+                      onChange={(e) => setFormUsageLimit(e.target.value)}
+                      placeholder="Unlimited if empty"
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-650"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Usage Limit Per User
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      value={formUserUsageLimit}
+                      onChange={(e) => setFormUserUsageLimit(Number(e.target.value))}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Validity Dates */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Valid From
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={formValidFrom}
+                      onChange={(e) => setFormValidFrom(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-[#0d1425] text-xs font-semibold text-white focus:border-emerald-500/25 outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
+                      Valid Until
+                    </label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={formValidUntil}
+                      onChange={(e) => setFormValidUntil(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg border border-slate-850 bg-[#0d1425] text-xs font-semibold text-white focus:border-emerald-500/25 outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Is Active Status checkbox */}
+                <div className="flex items-center gap-2 pt-2">
+                  <input
+                    type="checkbox"
+                    id="formIsActiveEdit"
+                    checked={formIsActive}
+                    onChange={(e) => setFormIsActive(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-800 bg-[#050811] text-emerald-500 focus:ring-0 cursor-pointer"
+                  />
+                  <label
+                    htmlFor="formIsActiveEdit"
+                    className="text-[10px] font-black text-slate-400 uppercase tracking-wider cursor-pointer"
+                  >
+                    Active Status
+                  </label>
+                </div>
+
+                {/* Submit actions */}
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-900">
+                  <Button
+                    type="button"
+                    onClick={() => setIsEditModalOpen(false)}
+                    className="h-10 px-5 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-350 text-[10px] font-black uppercase tracking-widest rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={updateCouponMutation.isPending}
+                    className="h-10 px-5 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white text-[10px] font-black uppercase tracking-widest rounded-xl cursor-pointer disabled:opacity-50"
+                  >
+                    {updateCouponMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Coupon Modal */}
+      <AnimatePresence>
+        {isDeleteModalOpen && selectedCoupon && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsDeleteModalOpen(false)}
+              className="absolute inset-0 bg-[#050811]/85 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative z-10 w-full max-w-md p-6 sm:p-8 rounded-[28px] bg-[#0d1425] border border-slate-900 shadow-2xl text-center space-y-6"
+            >
+              <div className="h-14 w-14 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto mb-2">
+                <Trash2 className="h-7 w-7 text-rose-455" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-md font-black text-white uppercase tracking-wider">
+                  Delete Coupon ({selectedCoupon.code})
+                </h3>
+                <p className="text-xs text-slate-450 leading-relaxed">
+                  Are you sure you want to permanently delete this coupon code? This action is
+                  irreversible, and any bookings that use this coupon code might be affected.
+                </p>
+              </div>
+
+              {/* Submit actions */}
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <Button
+                  onClick={() => setIsDeleteModalOpen(false)}
+                  className="h-10 px-5 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-355 text-[10px] font-black uppercase tracking-widest rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => deleteCouponMutation.mutate(selectedCoupon.id)}
+                  disabled={deleteCouponMutation.isPending}
+                  className="h-10 px-5 bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl cursor-pointer disabled:opacity-50"
+                >
+                  {deleteCouponMutation.isPending ? 'Deleting...' : 'Delete Coupon'}
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

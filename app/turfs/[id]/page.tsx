@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { useAuth } from '@/hooks/useAuth';
 import turfService from '@/services/turf.service';
 import bookingService from '@/services/booking.service';
+import couponService from '@/services/coupon.service';
 import { useQuery, useMutation, keepPreviousData } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { ApiError } from '@/types/api.types';
@@ -29,17 +30,59 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { getErrorMessage } from '@/services/api';
+
+const generateDateOptions = () => {
+  const dates = [];
+  const today = new Date();
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(today);
+    date.setDate(today.getDate() + i);
+
+    const isoDate = date.toISOString().split('T')[0];
+    const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+    const dayNum = date.getDate();
+    const monthName = date.toLocaleDateString('en-US', { month: 'short' });
+
+    dates.push({
+      iso: isoDate,
+      dayName,
+      dayNum,
+      monthName,
+      label: i === 0 ? 'Today' : `${dayName}, ${monthName} ${dayNum}`,
+    });
+  }
+  return dates;
+};
 
 export default function TurfDetailPage() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
 
+  // Generate date options for the next 7 days
+  const dateOptions = useMemo(() => generateDateOptions(), []);
+
   // Form & Selection States
-  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [selectedDate, setSelectedDate] = useState<string>(() => dateOptions[0]?.iso || '');
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [couponCode, setCouponCode] = useState<string>('');
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState<boolean>(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<
+    import('@/types/coupon.types').ValidateCouponResponse | null
+  >(null);
+
+  // Reset applied coupon when slot or date changes to avoid synchronous setState inside useEffect
+  const [prevSlotId, setPrevSlotId] = useState(selectedSlotId);
+  const [prevDate, setPrevDate] = useState(selectedDate);
+  if (selectedSlotId !== prevSlotId || selectedDate !== prevDate) {
+    setPrevSlotId(selectedSlotId);
+    setPrevDate(selectedDate);
+    if (appliedCoupon) {
+      setAppliedCoupon(null);
+    }
+  }
 
   // Refs for animations
   const { containerRef: pageContainerRef, handleMouseMove } = useSpotlight();
@@ -63,37 +106,6 @@ export default function TurfDetailPage() {
 
   const turf = slotsData?.turf;
   const slots = slotsData?.slots || [];
-
-  // Generate date options for the next 7 days
-  const dateOptions = useMemo(() => {
-    const dates = [];
-    const today = new Date();
-    for (let i = 0; i < 7; i++) {
-      const date = new Date(today);
-      date.setDate(today.getDate() + i);
-
-      const isoDate = date.toISOString().split('T')[0];
-      const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-      const dayNum = date.getDate();
-      const monthName = date.toLocaleDateString('en-US', { month: 'short' });
-
-      dates.push({
-        iso: isoDate,
-        dayName,
-        dayNum,
-        monthName,
-        label: i === 0 ? 'Today' : `${dayName}, ${monthName} ${dayNum}`,
-      });
-    }
-    return dates;
-  }, []);
-
-  // Set default selected date to today on mount
-  useEffect(() => {
-    if (dateOptions.length > 0) {
-      setSelectedDate(dateOptions[0].iso);
-    }
-  }, [dateOptions]);
 
   // Setup GSAP animation for login alert warning card
   useEffect(() => {
@@ -146,8 +158,13 @@ export default function TurfDetailPage() {
 
   // TanStack Query Mutation: CREATE BOOKING
   const bookingMutation = useMutation({
-    mutationFn: (dto: { turfId: string; slotId: string; date: string; notes?: string }) =>
-      bookingService.createBooking(dto),
+    mutationFn: (dto: {
+      turfId: string;
+      slotId: string;
+      date: string;
+      notes?: string;
+      couponCode?: string;
+    }) => bookingService.createBooking(dto),
     onSuccess: (data) => {
       toast.success('Successfully reserved slot! Proceeding to Payment... ⚽💳');
       router.push(`/checkout/${data.id}`);
@@ -169,6 +186,7 @@ export default function TurfDetailPage() {
       slotId: selectedSlotId,
       date: selectedDate,
       notes: notes || undefined,
+      couponCode: appliedCoupon ? couponCode : undefined,
     });
   };
 
@@ -204,10 +222,43 @@ export default function TurfDetailPage() {
     const [startH, startM] = selectedSlotDetails.startTime.split(':').map(Number);
     const [endH, endM] = selectedSlotDetails.endTime.split(':').map(Number);
     if (isNaN(startH) || isNaN(startM) || isNaN(endH) || isNaN(endM)) return 1;
-    let diff = (endH * 60 + endM) - (startH * 60 + startM);
+    let diff = endH * 60 + endM - (startH * 60 + startM);
     if (diff < 0) diff += 24 * 60;
     return diff / 60;
   }, [selectedSlotDetails]);
+
+  const baseBookingAmount = useMemo(() => {
+    if (!turf) return 0;
+    return Number(turf.pricePerHour) * durationHours;
+  }, [turf, durationHours]);
+
+  const handleApplyCoupon = async () => {
+    if (!couponCode.trim()) {
+      toast.error('Please enter a coupon code!');
+      return;
+    }
+    if (!selectedSlotId) {
+      toast.error('Please select a slot first before applying coupon!');
+      return;
+    }
+    setIsValidatingCoupon(true);
+    try {
+      const result = await couponService.validateCoupon(couponCode, baseBookingAmount);
+      if (result.isValid) {
+        setAppliedCoupon(result);
+        toast.success(`Coupon applied successfully! Saved ৳${result.discount} 🎉`);
+      } else {
+        toast.error('Invalid coupon code!');
+        setAppliedCoupon(null);
+      }
+    } catch (err) {
+      const msg = getErrorMessage(err);
+      toast.error(msg);
+      setAppliedCoupon(null);
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
 
   // --- protected State for Unauthenticated Guest Users ---
   if (!isAuthenticated) {
@@ -379,7 +430,14 @@ export default function TurfDetailPage() {
           <div className="lg:col-span-2 space-y-6">
             {/* Banner Section */}
             <div className="animate-fade relative h-72 sm:h-96 w-full rounded-3xl overflow-hidden border border-slate-900 bg-slate-950 shadow-2xl">
-              <Image src={displayImage} alt={turf.name} fill sizes="(max-width: 1024px) 100vw, 768px" className="h-full w-full object-cover opacity-80" priority />
+              <Image
+                src={displayImage}
+                alt={turf.name}
+                fill
+                sizes="(max-width: 1024px) 100vw, 768px"
+                className="h-full w-full object-cover opacity-80"
+                priority
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
 
               {/* Rating & Sport Badges on Banner */}
@@ -511,11 +569,15 @@ export default function TurfDetailPage() {
                     <div className="absolute inset-0 bg-[#050811]/60 backdrop-blur-[1px] rounded-2xl flex items-center justify-center z-10">
                       <div className="flex items-center gap-2 bg-slate-950/80 border border-slate-900 px-4 py-2 rounded-full shadow-lg">
                         <div className="h-3.5 w-3.5 rounded-full border-2 border-emerald-500/20 border-t-emerald-450 animate-spin" />
-                        <span className="text-[9px] font-black uppercase tracking-widest text-emerald-400">Updating slots...</span>
+                        <span className="text-[9px] font-black uppercase tracking-widest text-emerald-400">
+                          Updating slots...
+                        </span>
                       </div>
                     </div>
                   )}
-                  <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 transition-all duration-300 ${isFetching ? 'opacity-40 pointer-events-none filter blur-[0.5px]' : ''}`}>
+                  <div
+                    className={`grid grid-cols-2 sm:grid-cols-3 gap-3 transition-all duration-300 ${isFetching ? 'opacity-40 pointer-events-none filter blur-[0.5px]' : ''}`}
+                  >
                     {slots.map((slot) => {
                       const isSelected = selectedSlotId === slot.id;
                       const isBooked = slot.isBooked;
@@ -608,16 +670,42 @@ export default function TurfDetailPage() {
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value)}
                     placeholder="e.g. TURF20"
-                    className="w-full h-9 pl-3 pr-16 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-600"
+                    disabled={!!appliedCoupon}
+                    className="w-full h-9 pl-3 pr-16 rounded-lg border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-600 disabled:opacity-60"
                   />
-                  <button
-                    type="button"
-                    className="absolute right-1 top-1 h-7 px-3 text-[8px] font-black uppercase bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-md hover:bg-emerald-500/15 cursor-pointer"
-                  >
-                    Apply
-                  </button>
+                  {appliedCoupon ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon(null);
+                        setCouponCode('');
+                      }}
+                      className="absolute right-1 top-1 h-7 px-3 text-[8px] font-black uppercase bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-md hover:bg-rose-500/15 cursor-pointer animate-fade-in"
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleApplyCoupon}
+                      disabled={isValidatingCoupon}
+                      className="absolute right-1 top-1 h-7 px-3 text-[8px] font-black uppercase bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-md hover:bg-emerald-500/15 cursor-pointer disabled:opacity-50"
+                    >
+                      {isValidatingCoupon ? 'Wait...' : 'Apply'}
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {appliedCoupon && (
+                <div className="flex justify-between items-center py-2 border-b border-slate-900/50 text-[10px] font-bold">
+                  <span className="text-emerald-500 flex items-center gap-1">
+                    <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+                    Coupon Applied ({couponCode.toUpperCase()})
+                  </span>
+                  <span className="text-emerald-400 font-bold">-৳{appliedCoupon.discount}</span>
+                </div>
+              )}
 
               {/* Notes Input field */}
               <div className="space-y-2 pt-1">
@@ -642,10 +730,26 @@ export default function TurfDetailPage() {
                     <p className="text-[8px] font-black text-slate-550 uppercase tracking-widest">
                       Total Budget
                     </p>
-                    <p className="text-xl font-black text-white tracking-tight">
-                      ৳{selectedSlotDetails ? Number(turf.pricePerHour) * durationHours : Number(turf.pricePerHour)}
-                      <span className="text-[9px] text-slate-500 font-normal"> / {durationHours} {durationHours === 1 ? 'hr' : 'hrs'}</span>
-                    </p>
+                    <div className="flex items-baseline gap-1.5 mt-0.5">
+                      {appliedCoupon ? (
+                        <>
+                          <p className="text-xl font-black text-white tracking-tight">
+                            ৳{appliedCoupon.finalAmount}
+                          </p>
+                          <p className="text-xs text-slate-500 line-through font-bold">
+                            ৳{baseBookingAmount}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-xl font-black text-white tracking-tight">
+                          ৳{baseBookingAmount}
+                        </p>
+                      )}
+                      <span className="text-[9px] text-slate-500 font-normal">
+                        {' '}
+                        / {durationHours} {durationHours === 1 ? 'hr' : 'hrs'}
+                      </span>
+                    </div>
                   </div>
 
                   <span className="text-[8px] font-black uppercase text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
