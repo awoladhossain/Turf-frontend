@@ -1,17 +1,8 @@
-import { Slot } from "./turf.types";
+import { Slot } from './turf.types';
 
-export type BookingStatus =
-  | 'PENDING'
-  | 'CONFIRMED'
-  | 'CANCELLED'
-  | 'COMPLETED';
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
 
-export type PaymentStatus =
-  | 'INITIATED'
-  | 'PROCESSING'
-  | 'PAID'
-  | 'FAILED'
-  | 'REFUNDED';
+export type PaymentStatus = 'INITIATED' | 'PROCESSING' | 'PAID' | 'FAILED' | 'REFUNDED';
 
 export interface Booking {
   id: string;
@@ -35,6 +26,7 @@ export interface Booking {
     name: string;
     phone?: string;
   };
+  review?: import('./review.types').Review;
 }
 
 export interface Payment {

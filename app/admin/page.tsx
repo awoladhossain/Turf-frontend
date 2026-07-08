@@ -33,6 +33,8 @@ import {
   Trash2,
   Edit,
   Plus,
+  Settings,
+  Database,
 } from 'lucide-react';
 
 import { useAuth } from '@/hooks/useAuth';
@@ -397,6 +399,27 @@ export default function AdminDashboardPage() {
     },
     onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
       toast.error(err?.response?.data?.message || 'Failed to update coupon.');
+    },
+  });
+
+  // Slots Management Mutations
+  const generateSlotsMutation = useMutation({
+    mutationFn: () => adminService.generateSlots(),
+    onSuccess: (data) => {
+      toast.success(data.message || 'Slots generated successfully for all active arenas! 📅⚽');
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to generate slots.');
+    },
+  });
+
+  const cleanupSlotsMutation = useMutation({
+    mutationFn: () => adminService.cleanUpOldSlots(),
+    onSuccess: (data) => {
+      toast.success(data.message || 'Cleaned up old unbooked slots successfully! 🧹🗑️');
+    },
+    onError: (err: import('axios').AxiosError<import('@/types/api.types').ApiError>) => {
+      toast.error(err?.response?.data?.message || 'Failed to clean up old slots.');
     },
   });
 
@@ -820,6 +843,72 @@ export default function AdminDashboardPage() {
                           />
                         </AreaChart>
                       )}
+                    </div>
+                  </div>
+
+                  {/* System Utilities & Slot Management */}
+                  <div className="p-6 rounded-[28px] bg-gradient-to-br from-[#060a16] to-[#04060f] border border-slate-900 shadow-xl space-y-6 animate-dashboard-item">
+                    <div>
+                      <h3 className="text-xs font-black text-emerald-450 uppercase tracking-widest flex items-center gap-2">
+                        <Settings className="h-4 w-4" />
+                        System Utilities & Maintenance
+                      </h3>
+                      <p className="text-[10px] text-slate-500 font-bold mt-1">
+                        Perform administrative operations on database slots, schedules, and active
+                        turf configurations.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Slot Generation utility */}
+                      <div className="p-5 rounded-2xl bg-slate-950/40 border border-slate-900/60 space-y-3 hover:border-slate-800 transition-all">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-450">
+                            <Calendar className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                              Generate Scheduling Slots
+                            </h4>
+                            <p className="text-[9px] text-slate-500 font-semibold">
+                              Generates default time slots for the next 7 days across all active
+                              arenas.
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          disabled={generateSlotsMutation.isPending}
+                          onClick={() => generateSlotsMutation.mutate()}
+                          className="w-full h-10 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-50"
+                        >
+                          {generateSlotsMutation.isPending ? 'Generating...' : 'Run Slot Generator'}
+                        </Button>
+                      </div>
+
+                      {/* Slots Cleanup utility */}
+                      <div className="p-5 rounded-2xl bg-slate-950/40 border border-slate-900/60 space-y-3 hover:border-slate-800 transition-all">
+                        <div className="flex items-center gap-3">
+                          <div className="h-8 w-8 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-450">
+                            <Database className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                              Clean Up Old Slots
+                            </h4>
+                            <p className="text-[9px] text-slate-500 font-semibold">
+                              Deletes unbooked time slots that are in the past to free database
+                              indexes.
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          disabled={cleanupSlotsMutation.isPending}
+                          onClick={() => cleanupSlotsMutation.mutate()}
+                          className="w-full h-10 bg-rose-950/20 hover:bg-rose-900/30 border border-rose-500/20 hover:border-rose-500/50 text-rose-450 font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-50"
+                        >
+                          {cleanupSlotsMutation.isPending ? 'Cleaning...' : 'Run Cleanup Utility'}
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </motion.div>

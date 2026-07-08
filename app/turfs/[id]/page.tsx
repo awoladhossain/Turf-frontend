@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth';
 import turfService from '@/services/turf.service';
 import bookingService from '@/services/booking.service';
 import couponService from '@/services/coupon.service';
+import reviewService from '@/services/review.service';
 import { useQuery, useMutation, keepPreviousData } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { ApiError } from '@/types/api.types';
@@ -106,6 +107,21 @@ export default function TurfDetailPage() {
 
   const turf = slotsData?.turf;
   const slots = slotsData?.slots || [];
+
+  // Fetch reviews for the turf
+  const { data: reviewsData } = useQuery({
+    queryKey: ['turf-reviews', id],
+    queryFn: () => reviewService.getReviewsForTurf(id, 1, 50),
+    enabled: !!id,
+  });
+
+  const reviewsList = reviewsData?.data || [];
+  const reviewsCount = reviewsData?.meta?.total || 0;
+  const averageRating = useMemo(() => {
+    if (reviewsList.length === 0) return '0.0';
+    const totalRating = reviewsList.reduce((acc, r) => acc + r.rating, 0);
+    return (totalRating / reviewsList.length).toFixed(1);
+  }, [reviewsList]);
 
   // Setup GSAP animation for login alert warning card
   useEffect(() => {
@@ -470,9 +486,11 @@ export default function TurfDetailPage() {
                 <div className="bg-slate-950/60 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-slate-800 flex items-center gap-1.5 shadow-lg select-none">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                   <div className="text-right">
-                    <p className="text-xs font-black text-white leading-none">4.9</p>
+                    <p className="text-xs font-black text-white leading-none">
+                      {reviewsList.length > 0 ? averageRating : 'N/A'}
+                    </p>
                     <p className="text-[8px] font-bold text-slate-500 leading-none mt-0.5">
-                      124 reviews
+                      {reviewsCount} {reviewsCount === 1 ? 'review' : 'reviews'}
                     </p>
                   </div>
                 </div>
@@ -610,6 +628,72 @@ export default function TurfDetailPage() {
                     })}
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Reviews & Ratings Section */}
+            <div className="animate-fade bg-[#0d1425]/20 backdrop-blur-2xl rounded-3xl border border-slate-900 p-6 sm:p-8 space-y-6">
+              <div className="flex justify-between items-center border-b border-slate-900/60 pb-4">
+                <h2 className="text-xs font-black text-emerald-400 uppercase tracking-widest flex items-center gap-2">
+                  <Star className="h-4 w-4" />
+                  Player Reviews & Ratings
+                </h2>
+                <span className="text-[10px] font-black text-slate-500 uppercase">
+                  {reviewsCount} Total
+                </span>
+              </div>
+
+              <div className="space-y-4 max-h-[400px] overflow-y-auto pr-1">
+                {reviewsList.length > 0 ? (
+                  reviewsList.map((review) => (
+                    <div
+                      key={review.id}
+                      className="p-4 bg-slate-950/40 border border-slate-900/80 rounded-2xl space-y-2 animate-fade-in"
+                    >
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="text-xs font-black text-white">
+                            {review.user?.name || 'Anonymous Player'}
+                          </p>
+                          <p className="text-[9px] font-bold text-slate-500 mt-0.5">
+                            {new Date(review.createdAt).toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })}
+                          </p>
+                        </div>
+                        <div className="flex gap-0.5">
+                          {[...Array(5)].map((_, i) => (
+                            <Star
+                              key={i}
+                              className={`h-3.5 w-3.5 ${
+                                i < review.rating
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-slate-850'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      {review.comment && (
+                        <p className="text-xs font-semibold text-slate-400 leading-relaxed italic">
+                          &quot;{review.comment}&quot;
+                        </p>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-8 space-y-2">
+                    <p className="text-xs font-black text-slate-500 uppercase tracking-wider">
+                      No Reviews Yet
+                    </p>
+                    <p className="text-[10px] text-slate-600 font-bold max-w-xs mx-auto">
+                      There are no verified reviews for this arena. Play a game here to submit the
+                      first review!
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

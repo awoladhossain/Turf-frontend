@@ -6,6 +6,7 @@ import turfService from '@/services/turf.service';
 import healthService from '@/services/health.service';
 import { Booking } from '@/types/booking.types';
 import paymentService from '@/services/payment.service';
+import reviewService from '@/services/review.service';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { getErrorMessage } from '@/services/api';
@@ -23,6 +24,8 @@ import {
   MapPin,
   Plus,
   Server,
+  Star,
+  PenSquare,
   Trophy,
   Loader2,
   Settings,
@@ -215,6 +218,11 @@ export default function DashboardPage() {
   const [bookingToCancel, setBookingToCancel] = useState<string | null>(null);
   const [bookingToRefund, setBookingToRefund] = useState<string | null>(null);
 
+  // Review Modal States
+  const [reviewBookingId, setReviewBookingId] = useState<string | null>(null);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState<string>('');
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -307,6 +315,35 @@ export default function DashboardPage() {
         });
       }
       toast.success('Payment successfully refunded to customer! 💳💰');
+    },
+    onError: (err: unknown) => {
+      const msg = getErrorMessage(err);
+      toast.error(msg);
+    },
+  });
+
+  // Submit Review Mutation
+  const submitReviewMutation = useMutation({
+    mutationFn: (dto: { bookingId: string; rating: number; comment?: string }) =>
+      reviewService.submitReview(dto),
+    onSuccess: (data) => {
+      toast.success('Review submitted successfully! Thank you! ⭐⚽');
+      queryClient.invalidateQueries({ queryKey: ['admin-bookings-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['user-bookings-dashboard'] });
+      if (activeBooking && activeBooking.id === data.id) {
+        setActiveBooking({
+          ...activeBooking,
+          review: data,
+        });
+      } else {
+        // Also update activeBooking if the booking ID matches
+        setActiveBooking((prev) =>
+          prev && prev.id === data.id ? { ...prev, review: data } : prev
+        );
+      }
+      setReviewBookingId(null);
+      setReviewRating(5);
+      setReviewComment('');
     },
     onError: (err: unknown) => {
       const msg = getErrorMessage(err);
@@ -1373,7 +1410,49 @@ export default function DashboardPage() {
                             </div>
                           )}
 
-                          {activeBooking.status !== 'CANCELLED' && (
+                          {activeBooking.status === 'COMPLETED' ? (
+                            <div className="space-y-3 pt-2">
+                              {activeBooking.review ? (
+                                <div className="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl space-y-2">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-[10px] font-black text-emerald-450 uppercase tracking-widest block">
+                                      Your Arena Review
+                                    </span>
+                                    <div className="flex gap-0.5">
+                                      {[...Array(5)].map((_, i) => (
+                                        <Star
+                                          key={i}
+                                          className={`h-3.5 w-3.5 ${
+                                            i < activeBooking.review!.rating
+                                              ? 'fill-amber-400 text-amber-400'
+                                              : 'text-slate-850'
+                                          }`}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                  {activeBooking.review.comment && (
+                                    <p className="text-xs font-semibold text-slate-350 leading-relaxed italic">
+                                      &quot;{activeBooking.review.comment}&quot;
+                                    </p>
+                                  )}
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReviewBookingId(activeBooking.id);
+                                    setReviewRating(5);
+                                    setReviewComment('');
+                                  }}
+                                  className="w-full h-11 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                                >
+                                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                                  Submit Arena Review
+                                </button>
+                              )}
+                            </div>
+                          ) : activeBooking.status !== 'CANCELLED' ? (
                             <div className="pt-2">
                               <button
                                 type="button"
@@ -1388,7 +1467,7 @@ export default function DashboardPage() {
                                   : 'Cancel Reservation'}
                               </button>
                             </div>
-                          )}
+                          ) : null}
                         </motion.div>
                       </div>
                     </div>
@@ -1547,6 +1626,106 @@ export default function DashboardPage() {
         variant="warning"
         isLoading={refundPaymentMutation.isPending}
       />
+
+      {/* Leave a Review Modal */}
+      <AnimatePresence>
+        {reviewBookingId && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setReviewBookingId(null)}
+              className="absolute inset-0 bg-slate-950/80 backdrop-blur-md"
+            />
+
+            {/* Modal Box */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-md bg-[#070c18] border border-slate-900 rounded-3xl p-6 shadow-2xl space-y-6 z-10"
+            >
+              <div className="text-center space-y-2">
+                <div className="h-12 w-12 rounded-full bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto mb-2">
+                  <Star className="h-6 w-6 text-amber-400 fill-amber-400" />
+                </div>
+                <h3 className="text-sm font-black text-white uppercase tracking-wider">
+                  Rate Your Experience
+                </h3>
+                <p className="text-xs text-slate-550 font-semibold">
+                  How was the turf quality, facility, and scheduling? Leave your honest review
+                  below.
+                </p>
+              </div>
+
+              {/* Star Rating Selector */}
+              <div className="flex justify-center gap-2 py-2">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-1 hover:scale-110 active:scale-95 transition-transform cursor-pointer"
+                  >
+                    <Star
+                      className={`h-8 w-8 ${
+                        star <= reviewRating
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-slate-850 hover:text-slate-700'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              {/* Comment Textarea */}
+              <div className="space-y-2">
+                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">
+                  Write a Comment
+                </label>
+                <div className="relative">
+                  <PenSquare className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+                  <textarea
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder="Tell us about the turf quality, management, floodlights, etc..."
+                    className="w-full h-24 pl-9 pr-3 py-2 rounded-xl border border-slate-850 bg-slate-950/40 focus:border-emerald-500/25 outline-none text-xs font-semibold text-white placeholder-slate-655 resize-none"
+                  />
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReviewBookingId(null)}
+                  className="h-11 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={submitReviewMutation.isPending}
+                  onClick={() => {
+                    if (reviewBookingId) {
+                      submitReviewMutation.mutate({
+                        bookingId: reviewBookingId,
+                        rating: reviewRating,
+                        comment: reviewComment || undefined,
+                      });
+                    }
+                  }}
+                  className="h-11 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer transition-all disabled:opacity-50"
+                >
+                  {submitReviewMutation.isPending ? 'Submitting...' : 'Submit Review'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
