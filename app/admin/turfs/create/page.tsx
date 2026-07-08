@@ -6,6 +6,7 @@ import Magnetic from '@/components/ui/Magnetic';
 import { useAuth } from '@/hooks/useAuth';
 import turfService from '@/services/turf.service';
 import adminService from '@/services/admin.service';
+import { getErrorMessage } from '@/services/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import gsap from 'gsap';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -148,8 +149,7 @@ export default function CreateTurfPage() {
     },
     onError: (err: unknown) => {
       toast.dismiss();
-      const error = err as { response?: { data?: { message?: string } } };
-      const msg = error.response?.data?.message || 'Failed to create turf arena!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
     onSettled: () => {
@@ -478,8 +478,11 @@ export default function CreateTurfPage() {
             </div>
 
             {/* Row 5: Open Time & Close Time */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-item">
-              <div className="space-y-2" ref={openTimeRef}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-item relative z-20">
+              <div
+                className={`space-y-2 relative ${openTimeOpen ? 'z-30' : 'z-20'}`}
+                ref={openTimeRef}
+              >
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-slate-550" />
                   Opening Hours
@@ -529,7 +532,10 @@ export default function CreateTurfPage() {
                 </div>
               </div>
 
-              <div className="space-y-2" ref={closeTimeRef}>
+              <div
+                className={`space-y-2 relative ${closeTimeOpen ? 'z-30' : 'z-20'}`}
+                ref={closeTimeRef}
+              >
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-slate-550" />
                   Closing Hours

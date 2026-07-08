@@ -122,6 +122,32 @@ docker-compose -f docker-compose.prod.yml up -d --build
 
 ---
 
+## 🔌 Admin API Integration Guide
+
+All administrative operations are prefix-protected under `/api/admin`. You must supply the JWT token in the `Authorization` header (`Bearer <token>`).
+
+### 1. Dashboard & Analytics
+* **Overview Metrics**: `GET /api/admin/dashboard`
+* **Revenue charts**: `GET /api/admin/analytics/revenue?period=daily|weekly|monthly`
+
+### 2. User Administration
+* **Fetch Users List**: `GET /api/admin/users?page=1&limit=20&search=John`
+* **Toggle Status (Verify/Unverify)**: `PATCH /api/admin/users/:userId/toggle-status` (Prevents self-modification lockout)
+* **Promote User to Admin**: `POST /api/admin/users/:userId/promote` (Prevents self-promotion)
+* **Demote Admin to User**: `POST /api/admin/users/:userId/demote` (Prevents self-demotion)
+
+### 3. Bookings Ledger
+* **Fetch Bookings**: `GET /api/admin/bookings?page=1&limit=20&status=CONFIRMED&turfId=<uuid>&dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD`
+* **Manual Complete Booking**: `PATCH /api/admin/bookings/:bookingId/complete`
+
+### 4. Turf & Payments Telemetry
+* **Turf Analytics**: `GET /api/admin/turfs/:turfId/analytics`
+* **Payments & Stripe Report**: `GET /api/admin/payments/report?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD`
+* **System Audit Logs**: `GET /api/admin/audit-logs?page=1&limit=50`
+
+---
+
 ## 🛡️ License
 
 This repository is private. All rights reserved by the project owners.
+

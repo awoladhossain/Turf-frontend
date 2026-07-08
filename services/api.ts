@@ -132,4 +132,38 @@ api.interceptors.response.use(
   }
 );
 
+export function getErrorMessage(error: unknown): string {
+  if (!error) return 'An unexpected error occurred';
+
+  const errObj = error as {
+    response?: {
+      data?:
+        | {
+            message?: unknown;
+            reason?: unknown;
+            error?: unknown;
+          }
+        | string;
+    };
+    message?: string;
+  };
+
+  if (errObj.response?.data) {
+    const data = errObj.response.data;
+    if (typeof data === 'string') return data;
+    if (data && typeof data === 'object') {
+      const msg = data.message || data.reason || data.error;
+      if (msg) {
+        if (Array.isArray(msg)) return msg.join(', ');
+        return String(msg);
+      }
+    }
+  }
+
+  if (errObj.message) return errObj.message;
+  if (typeof error === 'string') return error;
+
+  return 'An unexpected error occurred';
+}
+
 export default api;

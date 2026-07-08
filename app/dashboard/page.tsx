@@ -8,6 +8,7 @@ import { Booking } from '@/types/booking.types';
 import paymentService from '@/services/payment.service';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { getErrorMessage } from '@/services/api';
 import toast from 'react-hot-toast';
 import React, { useEffect, useState, useRef, useCallback, useId, useMemo } from 'react';
 import Link from 'next/link';
@@ -286,8 +287,7 @@ export default function DashboardPage() {
       toast.success('Reservation cancelled successfully! 🗑️⚽');
     },
     onError: (err: unknown) => {
-      const error = err as { response?: { data?: { message?: string } } };
-      const msg = error.response?.data?.message || 'Failed to cancel reservation!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });
@@ -309,8 +309,7 @@ export default function DashboardPage() {
       toast.success('Payment successfully refunded to customer! 💳💰');
     },
     onError: (err: unknown) => {
-      const error = err as { response?: { data?: { message?: string } } };
-      const msg = error.response?.data?.message || 'Failed to refund payment!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });

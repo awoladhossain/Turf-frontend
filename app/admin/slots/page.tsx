@@ -30,16 +30,9 @@ import { useSpotlight } from '@/hooks/useSpotlight';
 import { useAuth } from '@/hooks/useAuth';
 import turfService from '@/services/turf.service';
 import adminService from '@/services/admin.service';
+import { getErrorMessage } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
-
-interface AxiosErrorLike {
-  response?: {
-    data?: {
-      message?: string;
-    };
-  };
-}
 
 export default function AdminSlotsPage() {
   const router = useRouter();
@@ -113,8 +106,7 @@ export default function AdminSlotsPage() {
       toast.success('Slots generated successfully for all active arenas! ⚡');
     },
     onError: (err: unknown) => {
-      const error = err as AxiosErrorLike;
-      const msg = error.response?.data?.message || 'Failed to generate bulk slots!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });
@@ -125,8 +117,7 @@ export default function AdminSlotsPage() {
       toast.success(data.message || 'Cleaned up old slots successfully! 🧹');
     },
     onError: (err: unknown) => {
-      const error = err as AxiosErrorLike;
-      const msg = error.response?.data?.message || 'Failed to cleanup old slots!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });
@@ -138,8 +129,7 @@ export default function AdminSlotsPage() {
       toast.success(data.message || 'Slots generated for this turf successfully! ⚽✨');
     },
     onError: (err: unknown) => {
-      const error = err as AxiosErrorLike;
-      const msg = error.response?.data?.message || 'Failed to generate slots for specific turf!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });

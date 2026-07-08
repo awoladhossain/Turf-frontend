@@ -1,7 +1,7 @@
 'use client';
 import { useSpotlight } from '@/hooks/useSpotlight';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import turfService from '@/services/turf.service';
 import adminService from '@/services/admin.service';
+import { getErrorMessage } from '@/services/api';
 import {
   Trophy,
   Sparkles,
@@ -22,8 +23,11 @@ import {
   Image as ImageIcon,
   Trash2,
   Loader2,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import gsap from 'gsap';
+import { motion, AnimatePresence } from 'framer-motion';
 import Magnetic from '@/components/ui/Magnetic';
 import toast from 'react-hot-toast';
 
@@ -42,6 +46,36 @@ export default function EditTurfPage() {
   const [pricePerHour, setPricePerHour] = useState<number>(1500);
   const [openTime, setOpenTime] = useState('06:00');
   const [closeTime, setCloseTime] = useState('23:00');
+
+  // Custom Time Dropdown states
+  const [openTimeOpen, setOpenTimeOpen] = useState(false);
+  const [closeTimeOpen, setCloseTimeOpen] = useState(false);
+  const openTimeRef = useRef<HTMLDivElement>(null);
+  const closeTimeRef = useRef<HTMLDivElement>(null);
+
+  // Close time dropdowns when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (openTimeRef.current && !openTimeRef.current.contains(event.target as Node)) {
+        setOpenTimeOpen(false);
+      }
+      if (closeTimeRef.current && !closeTimeRef.current.contains(event.target as Node)) {
+        setCloseTimeOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const timeOptions = useMemo(() => {
+    return Array.from({ length: 48 }).map((_, idx) => {
+      const hour = Math.floor(idx / 2)
+        .toString()
+        .padStart(2, '0');
+      const min = idx % 2 === 0 ? '00' : '30';
+      return `${hour}:${min}`;
+    });
+  }, []);
 
   // Refs for animations
   const { containerRef: pageContainerRef, handleMouseMove } = useSpotlight();
@@ -92,8 +126,7 @@ export default function EditTurfPage() {
       router.push(`/turfs/${id}`);
     },
     onError: (err: unknown) => {
-      const error = err as { response?: { data?: { message?: string } } };
-      const msg = error.response?.data?.message || 'Failed to update turf arena!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });
@@ -107,8 +140,7 @@ export default function EditTurfPage() {
       router.push('/turfs');
     },
     onError: (err: unknown) => {
-      const error = err as { response?: { data?: { message?: string } } };
-      const msg = error.response?.data?.message || 'Failed to delete turf arena!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });
@@ -123,8 +155,7 @@ export default function EditTurfPage() {
       toast.success('Showcase image uploaded successfully! 📸⚽');
     },
     onError: (err: unknown) => {
-      const error = err as { response?: { data?: { message?: string } } };
-      const msg = error.response?.data?.message || 'Failed to upload image!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });
@@ -138,8 +169,7 @@ export default function EditTurfPage() {
       toast.success('Showcase image removed successfully! 🗑️');
     },
     onError: (err: unknown) => {
-      const error = err as { response?: { data?: { message?: string } } };
-      const msg = error.response?.data?.message || 'Failed to delete image!';
+      const msg = getErrorMessage(err);
       toast.error(msg);
     },
   });
@@ -477,33 +507,111 @@ export default function EditTurfPage() {
             </div>
 
             {/* Row 5: Open Time & Close Time */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-item">
-              <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-item relative z-20">
+              <div
+                className={`space-y-2 relative ${openTimeOpen ? 'z-30' : 'z-20'}`}
+                ref={openTimeRef}
+              >
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-slate-550" />
-                  Opening Hours (HH:mm format)
+                  Opening Hours
                 </label>
-                <input
-                  type="text"
-                  value={openTime}
-                  onChange={(e) => setOpenTime(e.target.value)}
-                  placeholder="e.g. 06:00"
-                  className="w-full h-11 px-4 rounded-xl border border-slate-850 bg-slate-950/40 focus:border-amber-500/20 outline-none transition-all text-white placeholder-slate-650"
-                />
+                <div className="relative w-full">
+                  <button
+                    type="button"
+                    onClick={() => setOpenTimeOpen(!openTimeOpen)}
+                    className="w-full h-11 px-4 rounded-xl border border-slate-850 bg-slate-950/40 hover:border-slate-800 focus:border-amber-500/20 outline-none transition-all text-white cursor-pointer flex items-center justify-between text-left font-bold"
+                  >
+                    <span>{openTime}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${openTimeOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {openTimeOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute z-50 w-full mt-2 bg-[#080d1a]/95 backdrop-blur-md border border-slate-850 rounded-2xl shadow-2xl max-h-60 overflow-y-auto p-1.5 scrollbar-thin scrollbar-thumb-slate-800"
+                      >
+                        {timeOptions.map((time) => (
+                          <button
+                            key={`open-${time}`}
+                            type="button"
+                            onClick={() => {
+                              setOpenTime(time);
+                              setOpenTimeOpen(false);
+                            }}
+                            className={`w-full px-3.5 py-2.5 rounded-xl text-left text-xs font-bold transition-all flex items-center justify-between hover:bg-slate-900/60 cursor-pointer ${
+                              openTime === time
+                                ? 'bg-amber-500/10 text-amber-400 border border-amber-500/10'
+                                : 'text-slate-300 border border-transparent'
+                            }`}
+                          >
+                            <span>{time}</span>
+                            {openTime === time && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
 
-              <div className="space-y-2">
+              <div
+                className={`space-y-2 relative ${closeTimeOpen ? 'z-30' : 'z-20'}`}
+                ref={closeTimeRef}
+              >
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-slate-550" />
-                  Closing Hours (HH:mm format)
+                  Closing Hours
                 </label>
-                <input
-                  type="text"
-                  value={closeTime}
-                  onChange={(e) => setCloseTime(e.target.value)}
-                  placeholder="e.g. 23:00"
-                  className="w-full h-11 px-4 rounded-xl border border-slate-850 bg-slate-950/40 focus:border-amber-500/20 outline-none transition-all text-white placeholder-slate-650"
-                />
+                <div className="relative w-full">
+                  <button
+                    type="button"
+                    onClick={() => setCloseTimeOpen(!closeTimeOpen)}
+                    className="w-full h-11 px-4 rounded-xl border border-slate-850 bg-slate-950/40 hover:border-slate-800 focus:border-amber-500/20 outline-none transition-all text-white cursor-pointer flex items-center justify-between text-left font-bold"
+                  >
+                    <span>{closeTime}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${closeTimeOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {closeTimeOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -10 }}
+                        transition={{ duration: 0.15 }}
+                        className="absolute z-50 w-full mt-2 bg-[#080d1a]/95 backdrop-blur-md border border-slate-850 rounded-2xl shadow-2xl max-h-60 overflow-y-auto p-1.5 scrollbar-thin scrollbar-thumb-slate-800"
+                      >
+                        {timeOptions.map((time) => (
+                          <button
+                            key={`close-${time}`}
+                            type="button"
+                            onClick={() => {
+                              setCloseTime(time);
+                              setCloseTimeOpen(false);
+                            }}
+                            className={`w-full px-3.5 py-2.5 rounded-xl text-left text-xs font-bold transition-all flex items-center justify-between hover:bg-slate-900/60 cursor-pointer ${
+                              closeTime === time
+                                ? 'bg-amber-500/10 text-amber-400 border border-amber-500/10'
+                                : 'text-slate-300 border border-transparent'
+                            }`}
+                          >
+                            <span>{time}</span>
+                            {closeTime === time && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
 
