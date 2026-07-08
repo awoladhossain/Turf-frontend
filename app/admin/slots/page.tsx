@@ -33,6 +33,7 @@ import adminService from '@/services/admin.service';
 import { getErrorMessage } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
+import ConfirmationModal from '@/components/ui/ConfirmationModal';
 
 export default function AdminSlotsPage() {
   const router = useRouter();
@@ -42,6 +43,7 @@ export default function AdminSlotsPage() {
   const [selectedTurfId, setSelectedTurfId] = useState<string>('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const [cleanupModalOpen, setCleanupModalOpen] = useState(false);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -140,13 +142,7 @@ export default function AdminSlotsPage() {
   };
 
   const handleCleanup = () => {
-    if (
-      window.confirm(
-        'Are you sure you want to clean up expired unbooked slots? This optimizes database storage.'
-      )
-    ) {
-      cleanupMutation.mutate();
-    }
+    setCleanupModalOpen(true);
   };
 
   const handleGenerateSpecific = (e: React.FormEvent) => {
@@ -582,6 +578,20 @@ export default function AdminSlotsPage() {
           </div>
         </div>
       </div>
+      <ConfirmationModal
+        isOpen={cleanupModalOpen}
+        onClose={() => setCleanupModalOpen(false)}
+        onConfirm={() => {
+          setCleanupModalOpen(false);
+          cleanupMutation.mutate();
+        }}
+        title="Purge Expired Slots"
+        description="Are you sure you want to clean up expired unbooked slots? This optimizes database storage and maintains platform scheduling performance."
+        confirmText="Purge"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={cleanupMutation.isPending}
+      />
     </div>
   );
 }

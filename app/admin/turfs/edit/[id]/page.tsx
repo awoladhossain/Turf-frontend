@@ -30,6 +30,7 @@ import gsap from 'gsap';
 import { motion, AnimatePresence } from 'framer-motion';
 import Magnetic from '@/components/ui/Magnetic';
 import toast from 'react-hot-toast';
+import ConfirmationModal from '@/components/ui/ConfirmationModal';
 
 export default function EditTurfPage() {
   const { id } = useParams() as { id: string };
@@ -52,6 +53,10 @@ export default function EditTurfPage() {
   const [closeTimeOpen, setCloseTimeOpen] = useState(false);
   const openTimeRef = useRef<HTMLDivElement>(null);
   const closeTimeRef = useRef<HTMLDivElement>(null);
+
+  // Confirmation Modal states
+  const [deactivateModalOpen, setDeactivateModalOpen] = useState(false);
+  const [imageToDelete, setImageToDelete] = useState<string | null>(null);
 
   // Close time dropdowns when clicking outside
   useEffect(() => {
@@ -258,13 +263,7 @@ export default function EditTurfPage() {
   };
 
   const handleDelete = () => {
-    if (
-      window.confirm(
-        'Are you absolutely sure you want to deactivate this Arena? This action will set isActive to false.'
-      )
-    ) {
-      deleteMutation.mutate();
-    }
+    setDeactivateModalOpen(true);
   };
 
   // --- protected State: Redirect Guest users ---
@@ -641,9 +640,7 @@ export default function EditTurfPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            if (window.confirm('Delete this showcase image from Cloudinary?')) {
-                              deleteImageMutation.mutate(imageUrl);
-                            }
+                            setImageToDelete(imageUrl);
                           }}
                           disabled={deleteImageMutation.isPending}
                           className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-black/60 border border-slate-800 text-rose-405 hover:bg-rose-950/80 hover:text-rose-450 hover:border-rose-900/40 flex items-center justify-center transition-all cursor-pointer z-10 disabled:opacity-50"
@@ -712,6 +709,38 @@ export default function EditTurfPage() {
           </form>
         </div>
       </div>
+
+      <ConfirmationModal
+        isOpen={deactivateModalOpen}
+        onClose={() => setDeactivateModalOpen(false)}
+        onConfirm={() => {
+          setDeactivateModalOpen(false);
+          deleteMutation.mutate();
+        }}
+        title="Deactivate Arena"
+        description="Are you absolutely sure you want to deactivate this Arena? This action will set isActive to false."
+        confirmText="Deactivate"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={deleteMutation.isPending}
+      />
+
+      <ConfirmationModal
+        isOpen={imageToDelete !== null}
+        onClose={() => setImageToDelete(null)}
+        onConfirm={() => {
+          if (imageToDelete) {
+            deleteImageMutation.mutate(imageToDelete);
+            setImageToDelete(null);
+          }
+        }}
+        title="Delete Showcase Image"
+        description="Are you sure you want to delete this showcase image from Cloudinary? This action cannot be undone."
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={deleteImageMutation.isPending}
+      />
     </div>
   );
 }
