@@ -935,7 +935,10 @@ export default function DashboardPage() {
 
                       <div className="h-56 w-full relative flex items-center justify-center">
                         {sportChartData.length > 0 ? (
-                          <ChartContainer config={chartConfig} className="h-full w-full">
+                          <ChartContainer
+                            config={chartConfig}
+                            className="h-full w-full [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-indigo-500/10"
+                          >
                             <BarChart data={sportChartData}>
                               <defs>
                                 <linearGradient id="colorBar" x1="0" y1="0" x2="0" y2="1">
@@ -968,7 +971,14 @@ export default function DashboardPage() {
                                 allowDecimals={false}
                                 dx={-5}
                               />
-                              <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                              <ChartTooltip
+                                content={
+                                  <ChartTooltipContent
+                                    hideLabel
+                                    className="bg-[#070c19]/95 border-slate-800/80 text-white backdrop-blur-md rounded-xl p-3 shadow-2xl"
+                                  />
+                                }
+                              />
                               <Bar
                                 dataKey="Arenas"
                                 fill="url(#colorBar)"
