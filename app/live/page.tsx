@@ -128,6 +128,13 @@ export default function LiveStreamPage() {
   const [liveSpectators, setLiveSpectators] = useState(LIVE_BROADCASTS[0].spectators);
   const [activeTab, setActiveTab] = useState<'CHAT' | 'STATS' | 'LINEUPS'>('CHAT');
 
+  const handleSelectMatch = (match: LiveMatch) => {
+    setSelectedMatch(match);
+    setScoreA(match.scoreA);
+    setScoreB(match.scoreB);
+    setLiveSpectators(match.spectators);
+  };
+
   // Animation Refs
   const { containerRef: pageContainerRef, handleMouseMove } = useSpotlight();
   const badgeRef = useRef<HTMLDivElement>(null);
@@ -203,19 +210,6 @@ export default function LiveStreamPage() {
     };
   }, [matchTime, matchSeconds, selectedMatch]);
 
-  // Reset scoring values if changing current match
-  useEffect(() => {
-    if (selectedMatch.id === 'match-8395') {
-      setScoreA(3);
-      setScoreB(2);
-      setLiveSpectators(1840);
-    } else if (selectedMatch.id === 'match-4829') {
-      setScoreA(84);
-      setScoreB(78);
-      setLiveSpectators(950);
-    }
-  }, [selectedMatch]);
-
   // --- GSAP Entrance Animation Setup ---
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -253,7 +247,7 @@ export default function LiveStreamPage() {
             duration: 0.8,
             ease: 'power4.out',
           },
-          '-=0.4',
+          '-=0.4'
         );
       }
 
@@ -265,7 +259,7 @@ export default function LiveStreamPage() {
         tl.to(
           mainStreamRef.current,
           { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' },
-          '-=0.3',
+          '-=0.3'
         );
       }
 
@@ -283,8 +277,6 @@ export default function LiveStreamPage() {
 
     return () => ctx.revert();
   }, []);
-;
-
   // Submit chat message handler
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
@@ -408,7 +400,7 @@ export default function LiveStreamPage() {
               >
                 {render3DLetters(
                   'Arena Broadcasting',
-                  'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400',
+                  'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400'
                 )}
               </span>
             </div>
@@ -433,7 +425,13 @@ export default function LiveStreamPage() {
               {/* Aspect Ratio Image Overlay placeholder (Simulated high-end stream stream) */}
               <div className="absolute inset-0 z-0">
                 <div className="absolute inset-0 bg-[#050811]/40 group-hover:bg-[#050811]/10 transition-colors duration-300 pointer-events-none z-10" />
-                <Image src={selectedMatch.videoUrl} alt={selectedMatch.title} fill sizes="(max-width: 1024px) 100vw, 800px" className="w-full h-full object-cover pointer-events-none" />
+                <Image
+                  src={selectedMatch.videoUrl}
+                  alt={selectedMatch.title}
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 800px"
+                  className="w-full h-full object-cover pointer-events-none"
+                />
               </div>
 
               {/* Player Top Interface: Live scoreboard overlay */}
@@ -677,7 +675,7 @@ export default function LiveStreamPage() {
               return (
                 <div
                   key={broadcast.id}
-                  onClick={() => setSelectedMatch(broadcast)}
+                  onClick={() => handleSelectMatch(broadcast)}
                   className={`p-4.5 rounded-2xl border transition-all duration-300 cursor-pointer flex items-center gap-4 ${
                     isSelected
                       ? 'bg-emerald-500/5 border-emerald-500/20 shadow-md scale-102'
@@ -686,7 +684,13 @@ export default function LiveStreamPage() {
                 >
                   {/* Aspect ratio thumb */}
                   <div className="aspect-[4/3] w-20 rounded-xl overflow-hidden bg-slate-900 relative flex-shrink-0">
-                    <Image src={broadcast.videoUrl} alt={broadcast.title} fill sizes="80px" className="w-full h-full object-cover" />
+                    <Image
+                      src={broadcast.videoUrl}
+                      alt={broadcast.title}
+                      fill
+                      sizes="80px"
+                      className="w-full h-full object-cover"
+                    />
 
                     {broadcast.status === 'LIVE' && (
                       <div className="absolute top-1 left-1 bg-rose-600 text-[6px] font-black uppercase px-1 py-0.5 rounded text-white animate-pulse">

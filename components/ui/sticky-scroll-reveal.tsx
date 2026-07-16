@@ -1,6 +1,6 @@
-"use client";
-import React, { useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
+'use client';
+import React, { useEffect, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
 
 export const StickyScroll = ({
   content,
@@ -9,7 +9,7 @@ export const StickyScroll = ({
   content: {
     title: string;
     description: string;
-    content?: React.ReactNode | any;
+    content?: React.ReactNode;
   }[];
   contentClassName?: string;
 }) => {
@@ -20,14 +20,14 @@ export const StickyScroll = ({
     // Detect when each card passes the center of the viewport
     const observerOptions = {
       root: null,
-      rootMargin: "-45% 0px -45% 0px", // Middle 10% of the screen
+      rootMargin: '-45% 0px -45% 0px', // Middle 10% of the screen
       threshold: 0,
     };
 
     const observerCallback = (entries: IntersectionObserverEntry[]) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
-          const index = Number(entry.target.getAttribute("data-index"));
+          const index = Number(entry.target.getAttribute('data-index'));
           if (!isNaN(index)) {
             setActiveCard(index);
           }
@@ -38,7 +38,7 @@ export const StickyScroll = ({
     const observer = new IntersectionObserver(observerCallback, observerOptions);
 
     // Observe each card element
-    const cards = containerRef.current?.querySelectorAll(".journey-card");
+    const cards = containerRef.current?.querySelectorAll('.journey-card');
     cards?.forEach((card) => observer.observe(card));
 
     return () => {
@@ -62,7 +62,7 @@ export const StickyScroll = ({
               className="journey-card min-h-[40vh] flex flex-col justify-center transition-all duration-500 ease-out origin-left"
               style={{
                 opacity: isActive ? 1 : 0.15,
-                transform: isActive ? "scale(1.03) translateX(0px)" : "scale(1) translateX(-15px)",
+                transform: isActive ? 'scale(1.03) translateX(0px)' : 'scale(1) translateX(-15px)',
               }}
             >
               <div className="space-y-4">
@@ -81,7 +81,7 @@ export const StickyScroll = ({
       {/* Right side sticky card container */}
       <div
         className={cn(
-          "hidden lg:block sticky top-[22vh] w-full lg:w-[480px] xl:w-[520px] aspect-[4/3] rounded-3xl border border-slate-900 bg-[#0d1425]/40 backdrop-blur-3xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-all duration-500 ease-in-out",
+          'hidden lg:block sticky top-[22vh] w-full lg:w-[480px] xl:w-[520px] aspect-[4/3] rounded-3xl border border-slate-900 bg-[#0d1425]/40 backdrop-blur-3xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-all duration-500 ease-in-out',
           contentClassName
         )}
       >
@@ -92,10 +92,10 @@ export const StickyScroll = ({
               <div
                 key={index}
                 className={cn(
-                  "absolute inset-0 w-full h-full transition-all duration-700 ease-in-out transform origin-center",
+                  'absolute inset-0 w-full h-full transition-all duration-700 ease-in-out transform origin-center',
                   isActive
-                    ? "opacity-100 scale-100 rotate-0 z-10"
-                    : "opacity-0 scale-95 z-0 pointer-events-none"
+                    ? 'opacity-100 scale-100 rotate-0 z-10'
+                    : 'opacity-0 scale-95 z-0 pointer-events-none'
                 )}
               >
                 {item.content}

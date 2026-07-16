@@ -260,7 +260,7 @@ export default function TurfDetailPage() {
     setIsValidatingCoupon(true);
     try {
       const result = await couponService.validateCoupon(couponCode, baseBookingAmount);
-      if (result.isValid) {
+      if (result && typeof result.discount === 'number') {
         setAppliedCoupon(result);
         toast.success(`Coupon applied successfully! Saved ৳${result.discount} 🎉`);
       } else {

@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import paymentService from '@/services/payment.service';
 import bookingService from '@/services/booking.service';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { useAuth } from '@/hooks/useAuth';
+import { Payment } from '@/types/booking.types';
 import {
   CheckCircle,
   XCircle,
@@ -32,10 +33,7 @@ export default function PaymentStatusPage() {
   const paymentIntentId = searchParams.get('payment_intent');
 
   // 1. Fetch booking details to display details on the status page
-  const {
-    data: booking,
-    isLoading: isBookingLoading,
-  } = useQuery({
+  const { data: booking, isLoading: isBookingLoading } = useQuery({
     queryKey: ['booking-detail', bookingId],
     queryFn: () => bookingService.getBookingById(bookingId),
     enabled: !!bookingId && isAuthenticated,
@@ -53,8 +51,11 @@ export default function PaymentStatusPage() {
     enabled: !!bookingId && isAuthenticated,
     retry: 1,
     refetchInterval: (query) => {
-      const paymentData = query.state.data as any;
-      if (paymentData && (paymentData.status === 'PROCESSING' || paymentData.status === 'INITIATED')) {
+      const paymentData = query.state.data as Payment | undefined;
+      if (
+        paymentData &&
+        (paymentData.status === 'PROCESSING' || paymentData.status === 'INITIATED')
+      ) {
         return 2000; // Poll every 2 seconds if pending
       }
       return false;
@@ -96,8 +97,15 @@ export default function PaymentStatusPage() {
   }
 
   // Verification Processing UI (only if booking is not already confirmed)
-  const isSuccess = payment?.status === 'PAID' || booking?.status === 'CONFIRMED' || booking?.status === 'COMPLETED';
-  const isPending = !isSuccess && (payment?.status === 'PROCESSING' || payment?.status === 'INITIATED' || booking?.status === 'PENDING');
+  const isSuccess =
+    payment?.status === 'PAID' ||
+    booking?.status === 'CONFIRMED' ||
+    booking?.status === 'COMPLETED';
+  const isPending =
+    !isSuccess &&
+    (payment?.status === 'PROCESSING' ||
+      payment?.status === 'INITIATED' ||
+      booking?.status === 'PENDING');
 
   if ((isBookingLoading || isVerifyLoading) && !isSuccess) {
     return (
@@ -144,7 +152,12 @@ export default function PaymentStatusPage() {
           </div>
           <h2 className="text-xl font-black text-white">Verification Failed</h2>
           <p className="text-xs text-slate-400 font-semibold leading-relaxed">
-            We were unable to verify the status of your payment. If funds were deducted, please contact support with booking ID: <code className="text-emerald-450 text-[10px] select-all font-mono font-bold bg-slate-950 px-1 py-0.5 rounded">{bookingId}</code>.
+            We were unable to verify the status of your payment. If funds were deducted, please
+            contact support with booking ID:{' '}
+            <code className="text-emerald-450 text-[10px] select-all font-mono font-bold bg-slate-950 px-1 py-0.5 rounded">
+              {bookingId}
+            </code>
+            .
           </p>
           <div className="pt-2 flex flex-col gap-3">
             <button
@@ -208,7 +221,8 @@ export default function PaymentStatusPage() {
                 Payment Successful!
               </h1>
               <p className="text-xs text-slate-450 font-semibold leading-relaxed">
-                Your arena booking is confirmed! We have reserved your chosen time slot. Get ready for the game!
+                Your arena booking is confirmed! We have reserved your chosen time slot. Get ready
+                for the game!
               </p>
             </div>
           ) : isPending ? (
@@ -220,7 +234,8 @@ export default function PaymentStatusPage() {
                 Payment Processing
               </h1>
               <p className="text-xs text-slate-450 font-semibold leading-relaxed">
-                Stripe is processing your transaction. This might take a few moments. We will update the status automatically.
+                Stripe is processing your transaction. This might take a few moments. We will update
+                the status automatically.
               </p>
             </div>
           ) : (
@@ -232,7 +247,8 @@ export default function PaymentStatusPage() {
                 Payment Failed
               </h1>
               <p className="text-xs text-slate-450 font-semibold leading-relaxed">
-                {payment?.failureReason || 'Your transaction was declined by the card issuer. Please verify your details or use a different card.'}
+                {payment?.failureReason ||
+                  'Your transaction was declined by the card issuer. Please verify your details or use a different card.'}
               </p>
             </div>
           )}
@@ -256,7 +272,9 @@ export default function PaymentStatusPage() {
                 <div className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 text-slate-605 shrink-0" />
                   <div>
-                    <span className="text-[8px] font-black text-slate-550 uppercase tracking-wider block">Game Date</span>
+                    <span className="text-[8px] font-black text-slate-550 uppercase tracking-wider block">
+                      Game Date
+                    </span>
                     <span className="text-slate-205 font-semibold mt-0.5 block">
                       {booking.slot?.date
                         ? new Date(booking.slot.date).toLocaleDateString('en-US', {
@@ -272,7 +290,9 @@ export default function PaymentStatusPage() {
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-slate-605 shrink-0" />
                   <div>
-                    <span className="text-[8px] font-black text-slate-550 uppercase tracking-wider block">Scheduled Slot</span>
+                    <span className="text-[8px] font-black text-slate-550 uppercase tracking-wider block">
+                      Scheduled Slot
+                    </span>
                     <span className="text-slate-205 font-semibold mt-0.5 block">
                       {booking.slot
                         ? `${booking.slot.startTime} - ${booking.slot.endTime}`
@@ -284,7 +304,9 @@ export default function PaymentStatusPage() {
                 <div className="flex items-center gap-2">
                   <MapPin className="h-4.5 w-4.5 text-slate-655 shrink-0" />
                   <div>
-                    <span className="text-[8px] font-black text-slate-550 uppercase tracking-wider block">Location</span>
+                    <span className="text-[8px] font-black text-slate-550 uppercase tracking-wider block">
+                      Location
+                    </span>
                     <span className="text-slate-205 font-semibold mt-0.5 block truncate max-w-[240px]">
                       {booking.turf?.address}, {booking.turf?.city}
                     </span>
@@ -295,7 +317,9 @@ export default function PaymentStatusPage() {
               <div className="h-[1px] bg-slate-900/60 w-full" />
 
               <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-550 font-black uppercase tracking-widest text-[8px]">Paid Amount</span>
+                <span className="text-slate-550 font-black uppercase tracking-widest text-[8px]">
+                  Paid Amount
+                </span>
                 <span className="text-emerald-400 font-black text-sm">৳{booking.totalAmount}</span>
               </div>
             </div>

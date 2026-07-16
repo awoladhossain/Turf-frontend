@@ -13,11 +13,11 @@ export interface PaginatedResponse<T> {
 
 class TurfService {
   async getAllTurfs(params?: TurfQueryParams): Promise<PaginatedResponse<Turf>> {
-    const cleanParams: any = {};
+    const cleanParams: Record<string, string | number | boolean> = {};
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
         if (value !== undefined && value !== '' && value !== null) {
-          cleanParams[key] = value;
+          cleanParams[key] = value as string | number | boolean;
         }
       });
     }
@@ -33,10 +33,16 @@ class TurfService {
     return response.data;
   }
 
-  async getTurfSlots(id: string, date: string): Promise<{ turf: Turf; slots: Slot[]; date: string }> {
-    const response = await api.get<{ turf: Turf; slots: Slot[]; date: string }>(`/turfs/${id}/slots`, {
-      params: { date },
-    });
+  async getTurfSlots(
+    id: string,
+    date: string
+  ): Promise<{ turf: Turf; slots: Slot[]; date: string }> {
+    const response = await api.get<{ turf: Turf; slots: Slot[]; date: string }>(
+      `/turfs/${id}/slots`,
+      {
+        params: { date },
+      }
+    );
     return response.data;
   }
 
@@ -55,17 +61,20 @@ class TurfService {
     return response.data;
   }
 
-  async updateTurf(id: string, dto: Partial<{
-    name: string;
-    description: string;
-    address: string;
-    city: string;
-    sportType: 'FOOTBALL' | 'CRICKET' | 'BOTH';
-    pricePerHour: number;
-    openTime: string;
-    closeTime: string;
-    images?: string[];
-  }>): Promise<Turf> {
+  async updateTurf(
+    id: string,
+    dto: Partial<{
+      name: string;
+      description: string;
+      address: string;
+      city: string;
+      sportType: 'FOOTBALL' | 'CRICKET' | 'BOTH';
+      pricePerHour: number;
+      openTime: string;
+      closeTime: string;
+      images?: string[];
+    }>
+  ): Promise<Turf> {
     const response = await api.patch<Turf>(`/turfs/${id}`, dto);
     return response.data;
   }

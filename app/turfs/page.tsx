@@ -6,6 +6,7 @@ import Magnetic from '@/components/ui/Magnetic';
 import Image from 'next/image';
 import { useAuth } from '@/hooks/useAuth';
 import turfService from '@/services/turf.service';
+import { SportType } from '@/types/turf.types';
 import { useQuery } from '@tanstack/react-query';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -55,7 +56,7 @@ export default function TurfsPage() {
     queryKey: ['turfs', selectedSport],
     queryFn: () =>
       turfService.getAllTurfs({
-        sportType: selectedSport === 'All' ? undefined : (selectedSport.toUpperCase() as any),
+        sportType: selectedSport === 'All' ? undefined : (selectedSport.toUpperCase() as SportType),
       }),
   });
 
@@ -147,7 +148,7 @@ export default function TurfsPage() {
           sortingRef.current,
           filterSidebarRef.current,
         ],
-        { opacity: 0, y: 20 },
+        { opacity: 0, y: 20 }
       );
       gsap.set('.char-anim', { opacity: 0, y: 35, rotateX: -30, transformOrigin: 'top center' });
 
@@ -172,7 +173,7 @@ export default function TurfsPage() {
           duration: 0.8,
           ease: 'power4.out',
         },
-        '-=0.4',
+        '-=0.4'
       );
 
       tl.to(subtitleRef.current, { opacity: 1, y: 0, duration: 0.6 }, '-=0.4');
@@ -191,7 +192,7 @@ export default function TurfsPage() {
             duration: 0.7,
             ease: 'power3.out',
           },
-          '-=0.4',
+          '-=0.4'
         );
       }
 
@@ -208,8 +209,6 @@ export default function TurfsPage() {
 
     return () => ctx.revert(); // Reverts timelines and cancels animations to prevent back-navigation bugs
   }, [isLoading]);
-;
-
   // 3D character text splitter
   const render3DLetters = (line: string, customClass: string = '') => {
     return line.split('').map((char, index) => (
@@ -282,7 +281,7 @@ export default function TurfsPage() {
                 >
                   {render3DLetters(
                     'Verified Arenas',
-                    'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400',
+                    'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400'
                   )}
                 </span>
               </div>
@@ -449,7 +448,13 @@ export default function TurfsPage() {
                     >
                       {/* Arena Image Frame */}
                       <div className="relative h-48 w-full overflow-hidden bg-slate-950 isolation-isolate">
-                        <Image src={turf.image} alt={turf.name} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" className="h-full w-full object-cover will-change-transform transform-gpu group-hover:scale-105 transition-transform duration-700 ease-out opacity-80 group-hover:opacity-100" />
+                        <Image
+                          src={turf.image}
+                          alt={turf.name}
+                          fill
+                          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                          className="h-full w-full object-cover will-change-transform transform-gpu group-hover:scale-105 transition-transform duration-700 ease-out opacity-80 group-hover:opacity-100"
+                        />
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/15 to-transparent pointer-events-none" />
 
                         {/* Live availability label */}

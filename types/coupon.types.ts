@@ -40,10 +40,13 @@ export interface ValidateCouponDto {
 }
 
 export interface ValidateCouponResponse {
+  couponId: string;
+  code: string;
+  discountType: DiscountType;
+  discountValue: number;
+  originalAmount: number;
   discount: number;
   finalAmount: number;
-  isValid: boolean;
-  type: DiscountType;
 }
 
 export interface PaginatedCoupons {

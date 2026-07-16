@@ -140,6 +140,7 @@ export function getErrorMessage(error: unknown): string {
       data?:
         | {
             message?: unknown;
+            errors?: string[] | null;
             reason?: unknown;
             error?: unknown;
           }
@@ -152,6 +153,9 @@ export function getErrorMessage(error: unknown): string {
     const data = errObj.response.data;
     if (typeof data === 'string') return data;
     if (data && typeof data === 'object') {
+      if (data.errors && Array.isArray(data.errors)) {
+        return data.errors.join(', ');
+      }
       const msg = data.message || data.reason || data.error;
       if (msg) {
         if (Array.isArray(msg)) return msg.join(', ');

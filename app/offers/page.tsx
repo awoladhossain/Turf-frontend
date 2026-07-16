@@ -19,7 +19,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import Link from 'next/link';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import toast from 'react-hot-toast';
 
 // Register ScrollTrigger safely
@@ -102,9 +102,7 @@ export default function OffersPage() {
   const [calcCoupon, setCalcCoupon] = useState<string>('MIDNIGHT30');
 
   // Gamified Scratch Card State
-  const [scratchState, setScratchState] = useState<'UNSCRATCHED' | 'REVEALED'>(
-    'UNSCRATCHED',
-  );
+  const [scratchState, setScratchState] = useState<'UNSCRATCHED' | 'REVEALED'>('UNSCRATCHED');
 
   // Animation Refs
   const { containerRef: pageContainerRef, handleMouseMove } = useSpotlight();
@@ -118,6 +116,17 @@ export default function OffersPage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
   const [scratchedArea, setScratchedArea] = useState(0);
+
+  // Pure confetti particle generation to avoid Math.random purity violations in render
+  const confettiParticles = useMemo(() => {
+    return [...Array(20)].map((_, i) => {
+      const pseudo1 = Math.sin(i + 1) * 10000 - Math.floor(Math.sin(i + 1) * 10000);
+      const pseudo2 = Math.cos(i + 1) * 10000 - Math.floor(Math.cos(i + 1) * 10000);
+      const angle = (i / 20) * Math.PI * 2 + (pseudo1 - 0.5) * 0.5;
+      const velocity = 60 + pseudo2 * 80;
+      return { angle, velocity };
+    });
+  }, []);
 
   // --- Real-time Claim Ticker Cycle ---
   const [tickerIndex, setTickerIndex] = useState(0);
@@ -169,7 +178,7 @@ export default function OffersPage() {
             duration: 0.8,
             ease: 'power4.out',
           },
-          '-=0.4',
+          '-=0.4'
         );
       }
 
@@ -188,7 +197,7 @@ export default function OffersPage() {
             duration: 0.7,
             ease: 'power3.out',
           },
-          '-=0.3',
+          '-=0.3'
         );
       }
 
@@ -224,14 +233,13 @@ export default function OffersPage() {
               trigger: '.interactive-sandbox-section',
               start: 'top 80%',
             },
-          },
+          }
         );
       }
     }, pageContainerRef);
 
     return () => ctx.revert();
   }, []);
-
 
   const handleCopyCode = (code: string, e: React.MouseEvent<HTMLButtonElement>) => {
     navigator.clipboard.writeText(code);
@@ -242,7 +250,7 @@ export default function OffersPage() {
     gsap.fromTo(
       target,
       { scale: 0.95 },
-      { scale: 1, duration: 0.3, ease: 'elastic.out(1.2, 0.4)' },
+      { scale: 1, duration: 0.3, ease: 'elastic.out(1.2, 0.4)' }
     );
 
     setTimeout(() => {
@@ -466,7 +474,7 @@ export default function OffersPage() {
               >
                 {render3DLetters(
                   'Promos & Offers',
-                  'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400',
+                  'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400'
                 )}
               </span>
             </div>
@@ -654,23 +662,23 @@ export default function OffersPage() {
               {/* Confetti Explosion on Unlocked */}
               {scratchState === 'REVEALED' && (
                 <div className="absolute inset-0 pointer-events-none overflow-hidden">
-                  {[...Array(20)].map((_, i) => {
-                    const angle = (i / 20) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
-                    const velocity = 60 + Math.random() * 80;
+                  {confettiParticles.map((p, i) => {
                     return (
                       <motion.div
                         key={i}
                         initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
                         animate={{
-                          x: Math.cos(angle) * velocity,
-                          y: Math.sin(angle) * velocity,
+                          x: Math.cos(p.angle) * p.velocity,
+                          y: Math.sin(p.angle) * p.velocity,
                           scale: 0,
                           opacity: 0,
                         }}
                         transition={{ duration: 1.2, ease: 'easeOut' }}
                         className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full"
                         style={{
-                          backgroundColor: ['#10b981', '#34d399', '#60a5fa', '#f59e0b', '#ec4899'][i % 5],
+                          backgroundColor: ['#10b981', '#34d399', '#60a5fa', '#f59e0b', '#ec4899'][
+                            i % 5
+                          ],
                         }}
                       />
                     );
@@ -777,7 +785,11 @@ export default function OffersPage() {
                         {key === 'gulshan' ? 'Gulshan' : key === 'dhanmondi' ? 'Banani' : 'Mirpur'}
                       </span>
                       <span className="text-[9px] font-black block truncate mt-0.5">
-                        {key === 'gulshan' ? "Chef's Table" : key === 'dhanmondi' ? 'Jaff' : 'Turf City'}
+                        {key === 'gulshan'
+                          ? "Chef's Table"
+                          : key === 'dhanmondi'
+                            ? 'Jaff'
+                            : 'Turf City'}
                       </span>
                       <span className="text-[9px] font-mono text-emerald-450 mt-1 block">
                         ৳{key === 'gulshan' ? '2.5k' : key === 'dhanmondi' ? '2.2k' : '1.8k'}/hr
@@ -860,7 +872,9 @@ export default function OffersPage() {
 
               <div className="flex justify-between text-xs font-black text-white font-jakarta">
                 <span>Grand Total:</span>
-                <span className="text-emerald-400 text-sm font-black">৳{finalPrice.toLocaleString()}</span>
+                <span className="text-emerald-400 text-sm font-black">
+                  ৳{finalPrice.toLocaleString()}
+                </span>
               </div>
             </div>
 

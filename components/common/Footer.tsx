@@ -6,14 +6,9 @@ import InstagramIcon from '@iconify-react/line-md/instagram';
 import TwitterFilledIcon from '@iconify-react/line-md/twitter-filled';
 import { Heart, Mail, MapPin, Phone, Trophy } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 
 export default function Footer() {
-  const [currentYear, setCurrentYear] = useState(2026);
-
-  useEffect(() => {
-    setCurrentYear(new Date().getFullYear());
-  }, []);
+  const currentYear = new Date().getFullYear();
 
   return (
     <footer className="w-full border-t border-slate-900 bg-[#050811] text-slate-450 font-jakarta relative overflow-hidden select-none">

@@ -1,25 +1,21 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
 import gsap from 'gsap';
+import React, { useEffect, useRef } from 'react';
 
 interface MagneticProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   children: React.ReactElement<any>;
   range?: number; // Distance in pixels within which the magnetic effect triggers
   actionStrength?: number; // How strong the pull is (0 to 1)
 }
 
-export default function Magnetic({
-  children,
-  range = 45,
-  actionStrength = 0.35,
-}: MagneticProps) {
+export default function Magnetic({ children, range = 45, actionStrength = 0.35 }: MagneticProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const isTouchDevice =
-      typeof window !== 'undefined' &&
-      ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+      typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 
     if (isTouchDevice) return;
 
@@ -110,4 +106,3 @@ export default function Magnetic({
     className: `${children.props.className || ''} will-change-transform`,
   });
 }
-
