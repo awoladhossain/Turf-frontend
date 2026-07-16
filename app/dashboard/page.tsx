@@ -1,57 +1,60 @@
 'use client';
 
-import { useAuth } from '@/hooks/useAuth';
-import bookingService from '@/services/booking.service';
-import turfService from '@/services/turf.service';
-import healthService from '@/services/health.service';
-import { Booking } from '@/types/booking.types';
-import paymentService from '@/services/payment.service';
-import reviewService from '@/services/review.service';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
-import { getErrorMessage } from '@/services/api';
-import toast from 'react-hot-toast';
-import React, { useEffect, useState, useRef, useCallback, useId, useMemo } from 'react';
-import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useOutsideClick } from '@/hooks/use-outside-click';
 import ConfirmationModal from '@/components/ui/ConfirmationModal';
 import {
+  ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from '@/components/ui/chart';
+import { useOutsideClick } from '@/hooks/use-outside-click';
+import { useAuth } from '@/hooks/useAuth';
+import { getErrorMessage } from '@/services/api';
+import bookingService from '@/services/booking.service';
+import healthService from '@/services/health.service';
+import paymentService from '@/services/payment.service';
+import reviewService from '@/services/review.service';
+import turfService from '@/services/turf.service';
+import { Booking } from '@/types/booking.types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Activity,
+  ArrowRight,
   Calendar,
   Clock,
-  DollarSign,
-  Activity,
-  MapPin,
-  Plus,
-  Server,
-  Star,
-  PenSquare,
-  Trophy,
-  Loader2,
-  Settings,
-  TrendingUp,
-  Database,
-  Search,
-  Filter,
-  ArrowRight,
-  TrendingDown,
   Cpu,
+  Database,
+  DollarSign,
   Layers,
-  ChevronRight,
+  Loader2,
+  MapPin,
+  PenSquare,
+  Plus,
+  Search,
+  Server,
+  Settings,
   Sliders,
+  Star,
+  TrendingUp,
+  Trophy,
 } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import {
-  AreaChart,
   Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  Tooltip,
   XAxis,
   YAxis,
-  Tooltip,
-  CartesianGrid,
-  PieChart,
-  Pie,
-  Cell,
-  BarChart,
-  Bar,
 } from 'recharts';
 
 // --- CUSTOM RESIZE OBSERVER HOOK ---
@@ -174,22 +177,11 @@ const CustomPieTooltip = ({ active, payload }: CustomTooltipProps) => {
   return null;
 };
 
-const CustomBarTooltip = ({ active, payload, label }: CustomTooltipProps) => {
-  if (active && payload && payload.length) {
-    return (
-      <div className="rounded-xl border border-slate-800/80 bg-[#070c19]/95 backdrop-blur-md p-3 text-xs shadow-2xl min-w-[130px] border-indigo-500/10">
-        <div className="font-semibold text-slate-400 mb-1 text-[10px] uppercase tracking-wider">
-          {label}
-        </div>
-        <div className="flex items-center gap-1.5 mt-1.5 font-bold text-white">
-          <div className="h-2 w-2 rounded-full bg-indigo-500" />
-          <span className="text-slate-350">Arenas:</span>
-          <span className="ml-auto text-indigo-400">{payload[0].value}</span>
-        </div>
-      </div>
-    );
-  }
-  return null;
+const chartConfig: ChartConfig = {
+  Arenas: {
+    label: 'Arenas',
+    color: '#6366f1',
+  },
 };
 
 export default function DashboardPage() {
@@ -207,7 +199,6 @@ export default function DashboardPage() {
   // Chart Container Refs
   const [revenueChartRef, revenueChartWidth] = useContainerWidth();
   const [statusChartRef, statusChartWidth] = useContainerWidth();
-  const [sportsChartRef, sportsChartWidth] = useContainerWidth();
 
   // Player Dashboard Expandable Card State
   const [activeBooking, setActiveBooking] = useState<Booking | null>(null);
@@ -942,16 +933,17 @@ export default function DashboardPage() {
                         Sport Popularity Distribution
                       </h3>
 
-                      <div
-                        ref={sportsChartRef}
-                        className="h-56 w-full relative flex items-center justify-center"
-                      >
-                        {sportsChartWidth > 0 ? (
-                          sportChartData.length > 0 ? (
-                            <BarChart width={sportsChartWidth} height={224} data={sportChartData}>
+                      <div className="h-56 w-full relative flex items-center justify-center">
+                        {sportChartData.length > 0 ? (
+                          <ChartContainer config={chartConfig} className="h-full w-full">
+                            <BarChart data={sportChartData}>
                               <defs>
                                 <linearGradient id="colorBar" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor="#6366f1" stopOpacity={0.9} />
+                                  <stop
+                                    offset="0%"
+                                    stopColor="var(--color-Arenas)"
+                                    stopOpacity={0.9}
+                                  />
                                   <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.9} />
                                 </linearGradient>
                               </defs>
@@ -976,7 +968,7 @@ export default function DashboardPage() {
                                 allowDecimals={false}
                                 dx={-5}
                               />
-                              <Tooltip content={<CustomBarTooltip />} />
+                              <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                               <Bar
                                 dataKey="Arenas"
                                 fill="url(#colorBar)"
@@ -984,13 +976,11 @@ export default function DashboardPage() {
                                 radius={[6, 6, 0, 0]}
                               />
                             </BarChart>
-                          ) : (
-                            <div className="text-xs text-slate-555 uppercase tracking-widest font-black">
-                              No Sport Data
-                            </div>
-                          )
+                          </ChartContainer>
                         ) : (
-                          <Loader2 className="h-6 w-6 text-emerald-400 animate-spin" />
+                          <div className="text-xs text-slate-555 uppercase tracking-widest font-black">
+                            No Sport Data
+                          </div>
                         )}
                       </div>
                     </div>
