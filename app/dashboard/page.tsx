@@ -820,7 +820,7 @@ export default function DashboardPage() {
                                 fontSize={9}
                                 tickLine={false}
                                 axisLine={false}
-                                tickFormatter={(val) =>
+                                tickFormatter={(val: number) =>
                                   val >= 1000 ? `৳${(val / 1000).toFixed(0)}k` : `৳${val}`
                                 }
                                 dx={-5}
