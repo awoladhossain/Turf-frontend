@@ -167,7 +167,7 @@ export default function Navbar() {
         </Magnetic>
 
         {/* --- Desktop Navigation (Sleek High-Tech Deck) --- */}
-        <nav className="hidden md:flex items-center gap-1 bg-[#0d1425]/20 border border-slate-900 p-1 rounded-full backdrop-blur-md">
+        <nav className="hidden md:flex items-center gap-1.5 bg-slate-950/70 border border-white/10 px-2 py-1.5 rounded-full backdrop-blur-xl shadow-lg shadow-black/40">
           {[
             { id: 'find_turf', path: '/turfs' },
             { id: 'offers', path: '/offers' },
@@ -177,22 +177,28 @@ export default function Navbar() {
           ].map((item) => {
             const isActive = pathname === item.path;
             return (
-              <Magnetic key={item.id} range={20} actionStrength={0.25}>
+              <Magnetic key={item.id} range={15} actionStrength={0.2}>
                 <Link
                   href={item.path}
-                  className="relative px-4 py-1.5 text-[9px] font-black uppercase tracking-widest transition-all rounded-full cursor-pointer overflow-hidden"
+                  className="relative px-3.5 py-1.5 text-xs font-medium transition-all rounded-full cursor-pointer overflow-hidden group"
                   data-cursor-text={item.id === 'find_turf' ? 'PLAY' : item.id.toUpperCase()}
                 >
-                  {/* Staggered active overlay with spring motion */}
-                  {isActive && (
+                  {/* Active/Hover Background Pill */}
+                  {isActive ? (
                     <motion.span
                       layoutId="activeNav"
-                      className="absolute inset-0 bg-emerald-500/10 border border-emerald-500/20 rounded-full"
+                      className="absolute inset-0 bg-emerald-500/15 border border-emerald-500/30 rounded-full"
                       transition={{ type: 'spring', stiffness: 350, damping: 28 }}
                     />
+                  ) : (
+                    <span className="absolute inset-0 rounded-full bg-white/0 group-hover:bg-white/[0.06] transition-colors duration-200" />
                   )}
                   <span
-                    className={`relative z-10 ${isActive ? 'text-emerald-400 font-black' : 'text-slate-500 hover:text-slate-350'}`}
+                    className={`relative z-10 transition-colors duration-200 ${
+                      isActive
+                        ? 'text-emerald-400 font-semibold'
+                        : 'text-slate-300 group-hover:text-white'
+                    }`}
                   >
                     {t(`navbar.${item.id}`)}
                   </span>
@@ -203,13 +209,13 @@ export default function Navbar() {
         </nav>
 
         {/* --- Action Buttons (Compact Glass Controls) --- */}
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3">
           {/* Language Switcher */}
-          <Magnetic range={20} actionStrength={0.2}>
+          <Magnetic range={15} actionStrength={0.2}>
             <Button
               variant="ghost"
               onClick={toggleLanguage}
-              className="hidden sm:flex h-9 items-center gap-1.5 rounded-lg border border-slate-900 bg-[#0d1425]/20 hover:bg-slate-900/60 font-black text-[9px] uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer"
+              className="hidden sm:flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-slate-900/60 hover:bg-slate-800/80 font-medium text-xs text-slate-300 hover:text-white transition-all cursor-pointer px-3"
               data-cursor-text="LANG"
             >
               <Languages className="h-3.5 w-3.5 text-emerald-400" />
@@ -217,7 +223,7 @@ export default function Navbar() {
             </Button>
           </Magnetic>
 
-          <div className="hidden sm:block h-4 w-px bg-slate-900" />
+          <div className="hidden sm:block h-4 w-px bg-white/10" />
 
           {/* User Auth Actions */}
           <div className="flex items-center gap-2">
@@ -251,11 +257,11 @@ export default function Navbar() {
                     >
                       {/* User Info Header */}
                       <div className="px-3 py-2 border-b border-slate-900/80 mb-1.5">
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                        <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
                           Logged in as
                         </p>
-                        <p className="text-xs font-black text-white truncate mt-0.5">{user.name}</p>
-                        <p className="text-[10px] font-semibold text-slate-400 truncate mt-0.5">
+                        <p className="text-xs font-bold text-white truncate mt-0.5">{user.name}</p>
+                        <p className="text-[10px] font-medium text-slate-400 truncate mt-0.5">
                           {user.email}
                         </p>
                       </div>
@@ -297,9 +303,9 @@ export default function Navbar() {
                   <Link href="/login" className="hidden sm:block" data-cursor-text="LOGIN">
                     <Button
                       variant="ghost"
-                      className="h-9 text-[10px] font-black uppercase tracking-wider text-slate-400 hover:text-white flex items-center gap-1.5 px-3.5 hover:bg-slate-900/40 rounded-lg transition-all cursor-pointer"
+                      className="h-9 text-xs font-medium text-slate-300 hover:text-white flex items-center gap-1.5 px-3.5 hover:bg-white/5 rounded-full transition-all cursor-pointer"
                     >
-                      <UserCircle className="h-3.5 w-3.5 text-slate-550" />
+                      <UserCircle className="h-4 w-4 text-slate-400" />
                       <span>{t('navbar.login')}</span>
                     </Button>
                   </Link>
@@ -307,7 +313,7 @@ export default function Navbar() {
 
                 <Magnetic range={25} actionStrength={0.25}>
                   <Link href="/register" data-cursor-text="JOIN">
-                    <Button className="h-9 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white rounded-lg px-4.5 font-black text-[10px] uppercase tracking-wider shadow-sm border border-emerald-500/10 active:scale-95 transition-all cursor-pointer">
+                    <Button className="h-9 bg-emerald-600 hover:bg-emerald-500 text-white rounded-full px-5 font-semibold text-xs tracking-wide shadow-[0_0_15px_rgba(16,185,129,0.25)] border border-emerald-400/20 active:scale-95 transition-all cursor-pointer">
                       Sign Up
                     </Button>
                   </Link>
@@ -322,7 +328,7 @@ export default function Navbar() {
               variant="ghost"
               size="icon"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden h-9 w-9 rounded-lg border border-slate-900 bg-[#0d1425]/20 text-slate-400 hover:text-white hover:bg-slate-900/40 cursor-pointer flex items-center justify-center"
+              className="md:hidden h-9 w-9 rounded-full border border-white/10 bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800/80 cursor-pointer flex items-center justify-center"
             >
               <Menu className="h-4.5 w-4.5" />
             </Button>
@@ -341,7 +347,7 @@ export default function Navbar() {
             className="md:hidden w-full bg-[#050811]/95 backdrop-blur-2xl border-t border-slate-900 px-6 py-6 space-y-6 overflow-hidden z-40 relative"
           >
             {/* Navigation Links */}
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2">
               {[
                 { id: 'find_turf', path: '/turfs', label: 'Explore Arenas' },
                 { id: 'offers', path: '/offers', label: 'Offers & Discounts' },
@@ -354,10 +360,10 @@ export default function Navbar() {
                   <Link
                     key={item.id}
                     href={item.path}
-                    className={`h-11 w-full px-4 rounded-xl border flex items-center transition-all text-xs font-black uppercase tracking-wider ${
+                    className={`h-11 w-full px-4 rounded-xl border flex items-center transition-all text-sm font-medium ${
                       isActive
-                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                        : 'bg-slate-950/20 border-slate-900 text-slate-400 hover:text-white'
+                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 font-semibold'
+                        : 'bg-slate-900/40 border-white/5 text-slate-300 hover:text-white hover:bg-slate-900/70'
                     }`}
                   >
                     {item.label}
@@ -366,16 +372,16 @@ export default function Navbar() {
               })}
             </div>
 
-            <div className="h-[1px] bg-slate-900 w-full" />
+            <div className="h-[1px] bg-white/10 w-full" />
 
             {/* Action Buttons for Mobile */}
             <div className="flex flex-col gap-3">
               {/* Language switcher */}
               <button
                 onClick={toggleLanguage}
-                className="h-11 w-full flex items-center justify-center gap-2 rounded-xl border border-slate-900 bg-[#0d1425]/20 hover:bg-slate-900/60 font-black text-xs uppercase tracking-wider text-slate-400 hover:text-white transition-all cursor-pointer"
+                className="h-11 w-full flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-slate-900/50 hover:bg-slate-850 font-medium text-sm text-slate-300 hover:text-white transition-all cursor-pointer"
               >
-                <Languages className="h-4 w-4 text-emerald-450" />
+                <Languages className="h-4 w-4 text-emerald-400" />
                 <span>{i18n.language === 'en' ? 'বাংলা' : 'English'}</span>
               </button>
 
@@ -383,26 +389,24 @@ export default function Navbar() {
               {isAuthenticated && user ? (
                 <div className="space-y-3">
                   <div className="px-2 py-1">
-                    <p className="text-[9px] font-black text-slate-500 uppercase tracking-wider">
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
                       Logged in as
                     </p>
-                    <p className="text-xs font-black text-white truncate mt-0.5">{user.name}</p>
-                    <p className="text-[10px] font-semibold text-slate-400 truncate">
-                      {user.email}
-                    </p>
+                    <p className="text-sm font-bold text-white truncate mt-0.5">{user.name}</p>
+                    <p className="text-xs font-medium text-slate-400 truncate">{user.email}</p>
                   </div>
 
                   <div className="flex flex-col gap-2">
                     <Link href="/dashboard">
-                      <div className="h-11 w-full px-4 rounded-xl border border-slate-900 bg-[#0d1425]/20 flex items-center gap-2.5 text-xs text-slate-400 hover:text-white font-bold">
-                        <LayoutDashboard className="h-4 w-4 text-emerald-450" />
+                      <div className="h-11 w-full px-4 rounded-xl border border-white/10 bg-slate-900/40 flex items-center gap-2.5 text-sm text-slate-300 hover:text-white font-medium">
+                        <LayoutDashboard className="h-4 w-4 text-emerald-400" />
                         <span>{user.role === 'ADMIN' ? 'Admin Panel' : 'My Bookings'}</span>
                       </div>
                     </Link>
 
                     <Link href="/profile">
-                      <div className="h-11 w-full px-4 rounded-xl border border-slate-900 bg-[#0d1425]/20 flex items-center gap-2.5 text-xs text-slate-400 hover:text-white font-bold">
-                        <UserCircle className="h-4 w-4 text-emerald-450" />
+                      <div className="h-11 w-full px-4 rounded-xl border border-white/10 bg-slate-900/40 flex items-center gap-2.5 text-sm text-slate-300 hover:text-white font-medium">
+                        <UserCircle className="h-4 w-4 text-emerald-400" />
                         <span>My Profile</span>
                       </div>
                     </Link>
@@ -411,7 +415,7 @@ export default function Navbar() {
                       onClick={() => {
                         logout();
                       }}
-                      className="h-11 w-full px-4 rounded-xl border border-rose-950/20 bg-rose-500/5 flex items-center gap-2.5 text-xs text-rose-400 hover:text-rose-300 font-bold cursor-pointer"
+                      className="h-11 w-full px-4 rounded-xl border border-rose-500/20 bg-rose-500/10 flex items-center gap-2.5 text-sm text-rose-300 hover:text-rose-200 font-medium cursor-pointer"
                     >
                       <LogOut className="h-4 w-4" />
                       <span>Logout</span>
@@ -421,14 +425,14 @@ export default function Navbar() {
               ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <Link href="/login" className="w-full">
-                    <button className="h-11 w-full text-xs font-black uppercase tracking-wider text-slate-400 hover:text-white flex items-center justify-center gap-2 hover:bg-slate-900/40 rounded-xl transition-all cursor-pointer border border-slate-900">
-                      <UserCircle className="h-4 w-4 text-slate-550" />
+                    <button className="h-11 w-full text-sm font-medium text-slate-300 hover:text-white flex items-center justify-center gap-2 hover:bg-slate-900/60 rounded-xl transition-all cursor-pointer border border-white/10">
+                      <UserCircle className="h-4 w-4 text-slate-400" />
                       <span>Login</span>
                     </button>
                   </Link>
 
                   <Link href="/register" className="w-full">
-                    <button className="h-11 w-full bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white rounded-xl font-black text-xs uppercase tracking-wider shadow-sm border border-emerald-500/10 active:scale-95 transition-all cursor-pointer flex items-center justify-center">
+                    <button className="h-11 w-full bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-semibold text-sm tracking-wide shadow-[0_0_15px_rgba(16,185,129,0.25)] border border-emerald-400/20 active:scale-95 transition-all cursor-pointer flex items-center justify-center">
                       Sign Up
                     </button>
                   </Link>

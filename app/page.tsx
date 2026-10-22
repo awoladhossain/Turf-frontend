@@ -43,6 +43,8 @@ if (typeof window !== 'undefined') {
 // Interactive Sports Types
 type SportType = 'Football' | 'Cricket';
 
+const TRUST_AVATARS = ['/user01.avif', '/user02.avif', '/user03.avif', '/user04.avif'];
+
 // Premium Featured Arenas
 const FEATURED_ARENAS = [
   {
@@ -233,6 +235,7 @@ export default function Home() {
   const searchBarRef = useRef<HTMLDivElement>(null);
   const trustBadgeContainerRef = useRef<HTMLDivElement>(null);
   const locationChipsRef = useRef<HTMLDivElement>(null);
+  const heroVisualRef = useRef<HTMLDivElement>(null);
 
   // Glowing orbit refs
   const orbit1Ref = useRef<HTMLDivElement>(null);
@@ -337,6 +340,7 @@ export default function Home() {
       if (searchBarRef.current) elementsToClean.push(searchBarRef.current);
       if (trustBadgeContainerRef.current) elementsToClean.push(trustBadgeContainerRef.current);
       if (locationChipsRef.current) elementsToClean.push(locationChipsRef.current);
+      if (heroVisualRef.current) elementsToClean.push(heroVisualRef.current);
 
       if (elementsToClean.length > 0) {
         gsap.set(elementsToClean, { opacity: 0, y: 20 });
@@ -389,6 +393,14 @@ export default function Home() {
 
       if (trustBadgeContainerRef.current) {
         tl.to(trustBadgeContainerRef.current, { opacity: 1, y: 0, duration: 0.5 }, '-=0.3');
+      }
+
+      if (heroVisualRef.current) {
+        tl.to(
+          heroVisualRef.current,
+          { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' },
+          '-=0.6'
+        );
       }
 
       const sectionsToReveal = [
@@ -482,211 +494,326 @@ export default function Home() {
         className="absolute top-[550px] right-1/4 translate-x-1/2 w-[550px] h-[550px] bg-[#1e6b3e]/6 blur-[150px] rounded-full pointer-events-none will-change-transform"
       />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-28 relative z-10 py-16">
-        {/* ================= HERO SECTION ================= */}
-        <section className="flex flex-col items-center text-center space-y-10 pt-6 max-w-4xl mx-auto">
-          {/* Top Live Badge */}
-          <div ref={badgeRef} className="will-change-transform">
-            <Magnetic range={15} actionStrength={0.1}>
-              <div
-                className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest px-4.5 py-2 rounded-full backdrop-blur-md cursor-pointer hover:bg-emerald-500/15 transition-all duration-300 shadow-sm"
-                data-cursor-text="DHAKA"
-              >
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
-                </span>
-                <span>{liveReservations.toLocaleString()} Bookings Secured in Dhaka</span>
-                <Sparkles className="h-3.5 w-3.5 text-emerald-450 animate-pulse" />
+      {/* Full-width Hero Container */}
+      <div className="w-full px-2 sm:px-6 lg:px-8 pt-4 pb-8 relative z-10">
+        {/* ================= HERO SECTION (Cinematic Stadium Showcase) ================= */}
+        <section className="relative w-full rounded-[28px] sm:rounded-[36px] border border-white/10 overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.85)] p-6 sm:p-10 lg:p-14 xl:p-16 min-h-[600px] lg:min-h-[680px] flex items-center">
+          {/* Background Stadium Photo */}
+          <div className="absolute inset-0 -z-10">
+            <Image
+              src="https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&q=85&w=2000"
+              alt="Stadium Atmosphere"
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover object-center"
+            />
+            {/* Cinematic Gradient Overlays: Darker on left for readability, atmospheric on right */}
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/90 to-slate-950/45 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-slate-950/50 pointer-events-none" />
+          </div>
+
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center relative z-10">
+            {/* --- LEFT COLUMN: Content, CTA & Social Proof (7 Cols) --- */}
+            <div className="lg:col-span-7 flex flex-col items-start text-left space-y-7">
+              {/* Top Live Badge */}
+              <div ref={badgeRef} className="will-change-transform">
+                <Magnetic range={15} actionStrength={0.1}>
+                  <div
+                    className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold tracking-wide px-4 py-1.5 rounded-full backdrop-blur-md cursor-pointer hover:bg-emerald-500/15 transition-all duration-300 shadow-sm"
+                    data-cursor-text="DHAKA"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    <span>{liveReservations.toLocaleString()} Bookings Secured in Dhaka</span>
+                    <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                  </div>
+                </Magnetic>
               </div>
-            </Magnetic>
-          </div>
 
-          {/* Headline - semantic & accessible without split spans, preventing clipping bugs */}
-          <div className="space-y-5">
-            <h1
-              ref={titleRef}
-              className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.1] text-white will-change-transform"
-            >
-              Find Your Pitch,
-              <br />
-              Own Your{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-450 via-emerald-350 to-teal-400 drop-shadow-[0_4px_20px_rgba(16,185,129,0.25)]">
-                Game Time
-              </span>
-            </h1>
-
-            <p
-              ref={subtitleRef}
-              className="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto font-medium leading-relaxed will-change-transform"
-            >
-              ঢাকা শহরের সেরা সব ভেরিফাইড ফুটবল ও ক্রিকেট টার্ফ খুঁজুন এবং বুক করুন সহজেই।{' '}
-              <span className="text-emerald-400 font-bold">
-                স্লট বুকিংয়ে ডাবল-বুকিংয়ের কোনো ঝামেলা ছাড়াই!
-              </span>
-            </p>
-          </div>
-
-          {/* Search Engine Wrapper - Segmented Design (Like Airbnb/Playo) */}
-          <div className="w-full max-w-3xl flex flex-col items-center space-y-4 pt-2">
-            <div
-              ref={searchBarRef}
-              className="relative z-30 w-full bg-[#0d1425]/45 backdrop-blur-3xl p-2 rounded-3xl border border-slate-900 shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col md:flex-row items-center justify-between hover:border-slate-800 focus-within:border-emerald-500/25 transition-all duration-300 will-change-transform"
-            >
-              {/* Segment 1: Location */}
-              <div className="w-full md:w-1/2 flex items-center gap-3 px-4 py-2.5 rounded-2xl md:rounded-full hover:bg-slate-950/40 transition-colors duration-200 group">
-                <MapPin className="h-5 w-5 text-slate-500 group-hover:text-emerald-450 transition-colors duration-200 flex-shrink-0" />
-                <div className="text-left w-full">
-                  <span className="block text-[9px] font-black text-emerald-450 uppercase tracking-widest">
-                    Location
+              {/* Headline */}
+              <div className="space-y-4">
+                <h1
+                  ref={titleRef}
+                  className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.08] text-white will-change-transform"
+                >
+                  Designed to
+                  <br />
+                  Elevate Every
+                  <br />
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 drop-shadow-[0_4px_25px_rgba(16,185,129,0.3)]">
+                    Performance
                   </span>
-                  <input
-                    type="text"
-                    value={searchLocation}
-                    onChange={(e) => setSearchLocation(e.target.value)}
-                    placeholder="কোথায় খেলতে চান? (উদা: বনানী)"
-                    className="w-full bg-transparent outline-none text-xs font-bold text-white placeholder-slate-500 focus:placeholder-slate-450 mt-0.5"
-                  />
+                </h1>
+
+                <p
+                  ref={subtitleRef}
+                  className="text-slate-300 text-sm sm:text-base max-w-xl font-normal leading-relaxed will-change-transform"
+                >
+                  ঢাকা শহরের সেরা সব ভেরিফাইড ফুটবল ও ক্রিকেট টার্ফ খুঁজুন এবং ইনস্ট্যান্ট বুক করুন।{' '}
+                  <span className="text-emerald-400 font-semibold">
+                    স্লট বুকিংয়ে ডাবল-বুকিংয়ের কোনো ঝামেলা ছাড়াই!
+                  </span>
+                </p>
+              </div>
+
+              {/* Action Button & Avatar Social Proof (TurfBook Brand Emerald Green!) */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 pt-1">
+                <Magnetic range={20} actionStrength={0.25}>
+                  <Link href="/turfs" data-cursor-text="PLAY">
+                    <button className="h-12 px-7 rounded-full bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-sm flex items-center gap-3 shadow-[0_0_25px_rgba(16,185,129,0.35)] transition-all cursor-pointer group active:scale-95 border border-emerald-400/20">
+                      <span>Get Started Today</span>
+                      <span className="h-7 w-7 rounded-full bg-emerald-950/80 border border-emerald-400/30 text-emerald-300 flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
+                        <ArrowRight className="h-3.5 w-3.5 stroke-[2.5]" />
+                      </span>
+                    </button>
+                  </Link>
+                </Magnetic>
+
+                {/* Overlapping Avatars Row */}
+                <div className="flex items-center gap-3">
+                  <div className="flex -space-x-2.5">
+                    {TRUST_AVATARS.map((src, i) => (
+                      <div
+                        key={i}
+                        className="relative h-9 w-9 rounded-full ring-2 ring-slate-950 overflow-hidden shadow-sm"
+                      >
+                        <Image
+                          src={src}
+                          alt={`User ${i + 1}`}
+                          fill
+                          sizes="36px"
+                          className="object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-300 font-medium leading-tight max-w-[210px]">
+                    Over{' '}
+                    <span className="text-white font-bold underline decoration-emerald-400">
+                      400,000+ sports fans
+                    </span>{' '}
+                    and athletes trust us every day.
+                  </p>
                 </div>
               </div>
 
-              <div className="hidden md:block h-8 w-px bg-slate-800/80" />
-
-              {/* Segment 2: Sport Selector */}
-              <div
-                ref={dropdownRef}
-                className="w-full md:w-1/4 relative px-4 py-2.5 rounded-2xl md:rounded-full hover:bg-slate-950/40 transition-colors duration-200 cursor-pointer"
-                onClick={() => setIsSportDropdownOpen(!isSportDropdownOpen)}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Trophy className="h-5 w-5 text-slate-500 flex-shrink-0" />
-                    <div className="text-left">
-                      <span className="block text-[9px] font-black text-emerald-450 uppercase tracking-widest">
-                        Sport
+              {/* Compact Search Engine Bar */}
+              <div className="w-full space-y-3 pt-2">
+                <div
+                  ref={searchBarRef}
+                  className="relative z-30 w-full bg-slate-950/75 backdrop-blur-2xl p-2.5 rounded-2xl md:rounded-3xl border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.7)] flex flex-col md:flex-row items-center gap-2 hover:border-white/15 focus-within:border-emerald-500/40 transition-all duration-300 will-change-transform"
+                >
+                  {/* Segment 1: Location */}
+                  <div className="w-full md:flex-1 flex items-center gap-3 px-3.5 py-2 rounded-xl md:rounded-2xl hover:bg-white/[0.04] transition-colors duration-200 group">
+                    <MapPin className="h-4.5 w-4.5 text-emerald-400 group-hover:scale-110 transition-transform duration-200 flex-shrink-0" />
+                    <div className="text-left w-full">
+                      <span className="block text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
+                        Location
                       </span>
-                      <span className="block text-xs font-bold text-white mt-0.5">
-                        {selectedSport}
+                      <input
+                        type="text"
+                        value={searchLocation}
+                        onChange={(e) => setSearchLocation(e.target.value)}
+                        placeholder="কোথায় খেলতে চান? (উদা: বনানী)"
+                        className="w-full bg-transparent outline-none text-xs font-medium text-white placeholder-slate-400 focus:placeholder-slate-300 mt-0.5"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="hidden md:block h-8 w-px bg-white/10" />
+
+                  {/* Segment 2: Sport Selector */}
+                  <div
+                    ref={dropdownRef}
+                    className="w-full md:w-36 relative px-3.5 py-2 rounded-xl md:rounded-2xl hover:bg-white/[0.04] transition-colors duration-200 cursor-pointer"
+                    onClick={() => setIsSportDropdownOpen(!isSportDropdownOpen)}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <Trophy className="h-4.5 w-4.5 text-slate-400 flex-shrink-0" />
+                        <div className="text-left">
+                          <span className="block text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
+                            Sport
+                          </span>
+                          <span className="block text-xs font-semibold text-white mt-0.5">
+                            {selectedSport}
+                          </span>
+                        </div>
+                      </div>
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-300 flex-shrink-0 ${isSportDropdownOpen ? 'rotate-180' : ''}`}
+                      />
+                    </div>
+
+                    <AnimatePresence>
+                      {isSportDropdownOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 5, scale: 0.97 }}
+                          transition={{ duration: 0.15 }}
+                          className="absolute top-16 left-0 w-full min-w-[150px] bg-[#0c1222] border border-white/10 rounded-2xl shadow-2xl p-1.5 z-50 backdrop-blur-2xl"
+                        >
+                          {[
+                            { value: 'Football' as SportType, icon: '⚽' },
+                            { value: 'Cricket' as SportType, icon: '🏏' },
+                          ].map((sport) => (
+                            <button
+                              key={sport.value}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedSport(sport.value);
+                                setIsSportDropdownOpen(false);
+                              }}
+                              className={`flex items-center justify-between w-full px-3 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer ${
+                                selectedSport === sport.value
+                                  ? 'bg-emerald-500/15 text-emerald-400 font-semibold'
+                                  : 'text-slate-300 hover:text-white hover:bg-white/5'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2">
+                                <span>{sport.icon}</span>
+                                <span>{sport.value}</span>
+                              </span>
+                              {selectedSport === sport.value && (
+                                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                              )}
+                            </button>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <div className="hidden md:block h-8 w-px bg-white/10" />
+
+                  {/* Segment 3: Date */}
+                  <div className="w-full md:w-36 flex items-center gap-2.5 px-3.5 py-2 rounded-xl md:rounded-2xl hover:bg-white/[0.04] transition-colors duration-200 cursor-pointer">
+                    <Calendar className="h-4.5 w-4.5 text-slate-400 flex-shrink-0" />
+                    <div className="text-left">
+                      <span className="block text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
+                        Time
+                      </span>
+                      <span className="block text-xs font-semibold text-white mt-0.5">
+                        Today / Tomorrow
                       </span>
                     </div>
                   </div>
-                  <ChevronDown
-                    className={`h-4 w-4 text-slate-500 transition-transform duration-300 flex-shrink-0 ${isSportDropdownOpen ? 'rotate-180' : ''}`}
-                  />
+
+                  {/* Search Button (Emerald Gradient) */}
+                  <div className="w-full md:w-auto p-1 md:p-0">
+                    <Magnetic range={15} actionStrength={0.2}>
+                      <Link
+                        href="/turfs"
+                        className="w-full md:w-auto block"
+                        data-cursor-text="PLAY"
+                      >
+                        <Button className="w-full md:w-auto h-11 px-7 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white rounded-xl md:rounded-full font-bold text-xs tracking-wide transition-all shadow-[0_0_20px_rgba(16,185,129,0.35)] flex items-center justify-center gap-2 cursor-pointer border border-emerald-400/20 active:scale-95">
+                          <Search className="h-4 w-4 stroke-[2.5]" />
+                          <span>Find Arenas</span>
+                        </Button>
+                      </Link>
+                    </Magnetic>
+                  </div>
                 </div>
 
-                <AnimatePresence>
-                  {isSportDropdownOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 5, scale: 0.97 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute top-16 left-0 w-full bg-[#0b0f19] border border-slate-850 rounded-2xl shadow-2xl p-1.5 z-50 backdrop-blur-2xl"
-                    >
-                      {[
-                        { value: 'Football' as SportType, icon: '⚽' },
-                        { value: 'Cricket' as SportType, icon: '🏏' },
-                      ].map((sport) => (
-                        <button
-                          key={sport.value}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedSport(sport.value);
-                            setIsSportDropdownOpen(false);
-                          }}
-                          className={`flex items-center justify-between w-full px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            selectedSport === sport.value
-                              ? 'bg-emerald-500/10 text-emerald-400'
-                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <span>{sport.icon}</span>
-                            <span>{sport.value}</span>
-                          </span>
-                          {selectedSport === sport.value && (
-                            <Check className="h-4 w-4 text-emerald-450" />
-                          )}
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              <div className="hidden md:block h-8 w-px bg-slate-800/80" />
-
-              {/* Segment 3: Date */}
-              <div className="w-full md:w-1/4 flex items-center gap-3 px-4 py-2.5 rounded-2xl md:rounded-full hover:bg-slate-950/40 transition-colors duration-200 cursor-pointer">
-                <Calendar className="h-5 w-5 text-slate-500 flex-shrink-0" />
-                <div className="text-left">
-                  <span className="block text-[9px] font-black text-emerald-450 uppercase tracking-widest">
-                    Time
-                  </span>
-                  <span className="block text-xs font-bold text-white mt-0.5">
-                    Today / Tomorrow
-                  </span>
-                </div>
-              </div>
-
-              {/* Search Button */}
-              <div className="w-full md:w-auto p-1.5 md:p-0">
-                <Magnetic range={15} actionStrength={0.2}>
-                  <Link href="/turfs" className="w-full md:w-auto" data-cursor-text="PLAY">
-                    <Button className="w-full md:w-auto h-12 md:h-12 px-8 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white rounded-2xl md:rounded-full font-bold text-xs uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer border border-emerald-500/10 active:scale-95">
-                      <Search className="h-4 w-4 stroke-[2.5]" />
-                      <span>Find Arenas</span>
-                    </Button>
-                  </Link>
-                </Magnetic>
-              </div>
-            </div>
-
-            {/* Chips tags */}
-            <div
-              ref={locationChipsRef}
-              className="flex flex-wrap items-center justify-center gap-2.5 text-xs text-slate-500 font-bold uppercase tracking-wider pt-2.5 will-change-transform"
-            >
-              <span className="mr-1 text-[10px]">Popular:</span>
-              {POPULAR_LOCATIONS.map((loc) => (
-                <span
-                  key={loc}
-                  onClick={(e) => selectLocationChip(loc, e)}
-                  className={`px-4 py-1.5 rounded-full border text-[10px] font-black cursor-pointer transition-all duration-300 select-none ${
-                    searchLocation === loc
-                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 shadow-sm scale-105'
-                      : 'bg-[#0b101c]/20 border-slate-900 hover:border-slate-800 hover:text-slate-350'
-                  }`}
-                  data-cursor-text={loc.toUpperCase()}
+                {/* Popular Location Chips */}
+                <div
+                  ref={locationChipsRef}
+                  className="flex flex-wrap items-center gap-2 text-xs text-slate-400 pt-0.5 will-change-transform"
                 >
-                  {loc}
-                </span>
-              ))}
+                  <span className="text-[11px] font-medium text-slate-400 mr-1">Popular:</span>
+                  {POPULAR_LOCATIONS.map((loc) => (
+                    <span
+                      key={loc}
+                      onClick={(e) => selectLocationChip(loc, e)}
+                      className={`px-3 py-1 rounded-full border text-xs transition-all duration-200 select-none cursor-pointer ${
+                        searchLocation === loc
+                          ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 font-semibold shadow-sm'
+                          : 'bg-slate-900/60 border-white/10 text-slate-300 hover:text-white hover:border-white/20'
+                      }`}
+                      data-cursor-text={loc.toUpperCase()}
+                    >
+                      {loc}
+                    </span>
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
 
-          {/* Social Badges with hover animations */}
-          <div
-            ref={trustBadgeContainerRef}
-            className="flex flex-wrap items-center justify-center gap-8 sm:gap-12 pt-6 text-slate-500 font-bold text-[10px] uppercase tracking-widest border-t border-slate-900/60 w-full max-w-2xl will-change-transform"
-          >
-            <div className="flex items-center gap-2.5 cursor-pointer hover:text-slate-350 transition-colors duration-300">
-              <Users className="h-4.5 w-4.5 text-emerald-400" />
-              <span>10K+ Active Players</span>
-            </div>
-            <div className="flex items-center gap-2.5 cursor-pointer hover:text-slate-350 transition-colors duration-300">
-              <Trophy className="h-4.5 w-4.5 text-emerald-400" />
-              <span>50+ Top Arenas In Dhaka</span>
-            </div>
-            <div className="flex items-center gap-2.5 cursor-pointer hover:text-slate-350 transition-colors duration-300">
-              <ShieldCheck className="h-4.5 w-4.5 text-emerald-400" />
-              <span>Instant Secure Lock</span>
+            {/* --- RIGHT COLUMN: Floating Upcoming Events Showcase Card --- */}
+            <div
+              ref={heroVisualRef}
+              className="lg:col-span-5 flex justify-center lg:justify-end will-change-transform z-20 w-full"
+            >
+              <div className="w-full max-w-md lg:max-w-[430px] rounded-[28px] bg-slate-950/85 backdrop-blur-2xl border border-white/10 p-5 sm:p-6 shadow-[0_25px_60px_rgba(0,0,0,0.85)] space-y-4">
+                {/* Header */}
+                <div>
+                  <h3 className="text-lg font-bold text-white tracking-tight">Upcoming Events</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Top live & upcoming matches you shouldn&apos;t miss
+                  </p>
+                </div>
+
+                {/* White Ticket Card */}
+                <div className="bg-white rounded-2xl p-4 sm:p-5 text-slate-900 space-y-3.5 shadow-xl">
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                      <span className="font-semibold text-slate-500">Match Day:</span>
+                      <span className="font-bold text-slate-900">
+                        Manchester City vs Real Madrid
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-500">Date:</span>
+                      <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                        24 Feb 2025
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-500">Time:</span>
+                      <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-slate-500" />
+                        8:00 PM (GMT)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-slate-500">Stage:</span>
+                        <span className="font-semibold text-slate-800 flex items-center gap-1">
+                          <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                          Quarter Final
+                        </span>
+                      </div>
+                      <Link href="/turfs">
+                        <button className="px-4 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs shadow-[0_0_15px_rgba(16,185,129,0.25)] transition-all cursor-pointer">
+                          Get ticket
+                        </button>
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Match Action Thumbnail */}
+                  <div className="relative h-32 w-full rounded-xl overflow-hidden shadow-inner">
+                    <Image
+                      src="/ball.avif"
+                      alt="Upcoming Match Preview"
+                      fill
+                      sizes="(max-width: 768px) 100vw, 430px"
+                      className="object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
+      </div>
 
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-28 relative z-10 py-12 lg:py-16">
         {/* ================= HOW IT WORKS SECTION ================= */}
         <section className="how-it-works-section space-y-12 py-4">
           <div className="text-center space-y-2 max-w-2xl mx-auto scroll-reveal">
