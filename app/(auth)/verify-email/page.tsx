@@ -10,6 +10,9 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { Suspense } from 'react';
+import toast from 'react-hot-toast';
+import authService from '@/services/auth.service';
+import { getErrorMessage } from '@/services/api';
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
@@ -18,6 +21,8 @@ function VerifyEmailContent() {
 
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [resendEmail, setResendEmail] = useState('');
+  const [resending, setResending] = useState(false);
   const verificationStarted = useRef(false);
 
   // Refs for GSAP animations
@@ -206,6 +211,39 @@ function VerifyEmailContent() {
               <p className="text-slate-400 text-sm font-semibold mb-8 max-w-xs leading-relaxed">
                 {errorMessage || 'ভেরিফিকেশন লিঙ্কটি সঠিক নয় অথবা এর মেয়াদ শেষ হয়ে গেছে।'}
               </p>
+              <form
+                className="w-full space-y-3 mb-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setResending(true);
+                  authService
+                    .resendVerification(resendEmail.trim())
+                    .then((result) =>
+                      toast.success(
+                        result.message ||
+                          'If that account needs verification, a new email has been sent'
+                      )
+                    )
+                    .catch((error) => toast.error(getErrorMessage(error)))
+                    .finally(() => setResending(false));
+                }}
+              >
+                <input
+                  type="email"
+                  required
+                  value={resendEmail}
+                  onChange={(event) => setResendEmail(event.target.value)}
+                  placeholder="Email for a new link"
+                  className="w-full h-12 px-4 rounded-xl border border-slate-800 bg-slate-950/40 text-sm text-white outline-none"
+                />
+                <Button
+                  type="submit"
+                  disabled={resending}
+                  className="w-full h-12 bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider rounded-xl"
+                >
+                  {resending ? 'Sending...' : 'Resend verification'}
+                </Button>
+              </form>
               <div className="w-full">
                 <Magnetic range={20} actionStrength={0.2}>
                   <Link href="/login" passHref className="w-full block">

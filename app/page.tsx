@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import turfService from '@/services/turf.service';
 import { Button } from '@/components/ui/button';
 import {
   Calendar,
@@ -44,66 +46,14 @@ if (typeof window !== 'undefined') {
 type SportType = 'Football' | 'Cricket';
 
 const TRUST_AVATARS = ['/user01.avif', '/user02.avif', '/user03.avif', '/user04.avif'];
+const FALLBACK_TURF_IMAGE =
+  'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&q=80&w=800';
 
-// Premium Featured Arenas
-const FEATURED_ARENAS = [
-  {
-    id: 'chefs-table',
-    name: "Chef's Table Courts",
-    location: 'Gulshan, Dhaka',
-    image:
-      'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&q=80&w=600',
-    rating: 4.9,
-    reviews: 142,
-    price: '২,৫০০ BDT/hr',
-    sports: ['Football', 'Cricket'],
-    size: '7-a-side & 9-a-side',
-    amenities: ['Floodlights', 'Cafe', 'Changing Rooms', 'Parking'],
-    badge: 'Most Premium',
-  },
-  {
-    id: 'jaff-arena',
-    name: 'Jaff Arena',
-    location: 'Dhanmondi, Dhaka',
-    image:
-      'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&q=80&w=600',
-    rating: 4.8,
-    reviews: 98,
-    price: '২,২০০ BDT/hr',
-    sports: ['Football'],
-    size: '7-a-side',
-    amenities: ['Premium Turf', 'Lounge', 'Water Station'],
-    badge: "Players' Choice",
-  },
-  {
-    id: 'mirpur-turf-city',
-    name: 'Mirpur Turf City',
-    location: 'Mirpur-11, Dhaka',
-    image:
-      'https://images.unsplash.com/photo-1459865264687-595d652de67e?auto=format&fit=crop&q=80&w=600',
-    rating: 4.7,
-    reviews: 114,
-    price: '১,৮০০ BDT/hr',
-    sports: ['Football', 'Cricket'],
-    size: '7-a-side',
-    amenities: ['Floodlights', 'Locker Rooms', 'Spectator Stand'],
-    badge: 'Best Value',
-  },
-  {
-    id: 'banani-fc-arena',
-    name: 'Banani FC Arena',
-    location: 'Banani, Dhaka',
-    image:
-      'https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&q=80&w=600',
-    rating: 4.9,
-    reviews: 86,
-    price: '২,৬০০ BDT/hr',
-    sports: ['Football'],
-    size: '9-a-side',
-    amenities: ['FIFA Approved Grass', 'Lounge', 'Shower Rooms'],
-    badge: 'FIFA Standard',
-  },
-];
+function sportLabels(sport: string): SportType[] {
+  if (sport === 'CRICKET') return ['Cricket'];
+  if (sport === 'BOTH') return ['Football', 'Cricket'];
+  return ['Football'];
+}
 
 // Interactive Match Lobby Simulator Messages
 const INITIAL_LOBBY_TEAMS = [
@@ -216,6 +166,10 @@ export default function Home() {
   // Dynamic Live State Variables
   const [liveReservations, setLiveReservations] = useState(4892);
   const [activeSportFilter, setActiveSportFilter] = useState<SportType | 'All'>('All');
+  const publicTurfs = useQuery({
+    queryKey: ['public-turfs'],
+    queryFn: () => turfService.getAllTurfs({ limit: 12 }),
+  });
 
   // Interactive Lock Simulator State
   const [lockState, setLockState] = useState<'IDLE' | 'LOCKING' | 'LOCKED'>('IDLE');
@@ -451,7 +405,19 @@ export default function Home() {
     gsap.fromTo(target, { scale: 0.95 }, { scale: 1, duration: 0.2, ease: 'power2.out' });
   };
 
-  const filteredArenas = FEATURED_ARENAS.filter((arena) => {
+  const featuredArenas = (publicTurfs.data?.data ?? []).map((turf) => ({
+    id: turf.id,
+    name: turf.name,
+    location: `${turf.address}, ${turf.city}`,
+    image: turf.images?.find((src) => src.includes('images.unsplash.com')) || FALLBACK_TURF_IMAGE,
+    rating: `${turf.openTime}–${turf.closeTime}`,
+    price: `৳${Number(turf.pricePerHour)}`,
+    sports: sportLabels(turf.sportType),
+    size: `${turf.slotDurationMinutes || 60} min`,
+    amenities: [`${turf.openTime}–${turf.closeTime}`, turf.city],
+    badge: turf.sportType,
+  }));
+  const filteredArenas = featuredArenas.filter((arena) => {
     if (activeSportFilter === 'All') return true;
     return arena.sports.includes(activeSportFilter);
   });
@@ -906,6 +872,12 @@ export default function Home() {
 
           {/* Arenas Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {publicTurfs.isLoading && (
+              <p className="text-sm text-slate-400">মাঠের তালিকা লোড হচ্ছে।</p>
+            )}
+            {!publicTurfs.isLoading && filteredArenas.length === 0 && (
+              <p className="text-sm text-slate-400">এই ফিল্টারে এখন কোনো মাঠ নেই।</p>
+            )}
             {filteredArenas.map((arena) => (
               <div
                 key={arena.id}
@@ -930,7 +902,7 @@ export default function Home() {
                     <div className="flex justify-between items-center text-[10px] font-bold text-slate-550 uppercase tracking-widest">
                       <span>{arena.location}</span>
                       <div className="flex items-center gap-0.5 text-emerald-450 font-black">
-                        <Star className="h-3 w-3 fill-emerald-400 text-emerald-450" />
+                        <Clock className="h-3 w-3 text-emerald-400" />
                         <span>{arena.rating}</span>
                       </div>
                     </div>
@@ -960,7 +932,7 @@ export default function Home() {
                 </div>
 
                 <Magnetic range={15} actionStrength={0.15}>
-                  <Link href="/turfs" className="block pt-1" data-cursor-text="BOOK">
+                  <Link href={`/turfs/${arena.id}`} className="block pt-1" data-cursor-text="BOOK">
                     <button className="w-full py-3 bg-[#050811] border border-slate-900 hover:border-emerald-500/30 hover:bg-emerald-500/5 text-slate-400 hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer flex items-center justify-center gap-2">
                       <span>Book Slot Now</span>
                       <ArrowRight className="h-3.5 w-3.5 text-emerald-455" />

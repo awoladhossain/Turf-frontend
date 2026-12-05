@@ -1,0 +1,1515 @@
+'use client';
+
+import { useAuth } from '@/hooks/useAuth';
+import { getErrorMessage } from '@/services/api';
+import ownerService, { OwnerBooking, OwnedTurf } from '@/services/owner.service';
+import turfService from '@/services/turf.service';
+import { formatSlotRange, formatSlotTime } from '@/lib/utils';
+import { Calendar } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
+
+const field =
+  'h-10 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 text-sm text-white outline-none focus:border-emerald-500/40';
+
+const PERMISSIONS = [
+  ['VIEW_BOOKINGS', 'See bookings'],
+  ['CREATE_BOOKING', 'Walk-in'],
+  ['UPDATE_BOOKING', 'Confirm and payments'],
+  ['CANCEL_BOOKING', 'Cancel'],
+  ['EDIT_TURF', 'Edit turf and slots'],
+] as const;
+
+function localDate(offset = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function customerLabel(booking: OwnerBooking) {
+  return booking.customerName || booking.user?.name || 'Player';
+}
+
+export default function OwnerPage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { isAuthenticated, isFetchingMe, user } = useAuth();
+  const [turfChoice, setTurfId] = useState('');
+  const [tab, setTab] = useState<'board' | 'walkin' | 'payments' | 'people' | 'turf' | 'report'>(
+    'board'
+  );
+  const [date, setDate] = useState(localDate());
+  const [walkName, setWalkName] = useState('');
+  const [walkPhone, setWalkPhone] = useState('');
+  const [slotId, setSlotId] = useState('');
+  const [provider, setProvider] = useState('BKASH');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [instruction, setInstruction] = useState('');
+  const [qrCodeUrl, setQrCodeUrl] = useState('');
+  const [customStart, setCustomStart] = useState('08:00');
+  const [customEnd, setCustomEnd] = useState('09:00');
+  const [customPrice, setCustomPrice] = useState('');
+  const [salaryEmployeeId, setSalaryEmployeeId] = useState('');
+  const [leaveEmployeeId, setLeaveEmployeeId] = useState('');
+  const [leaveStart, setLeaveStart] = useState(localDate());
+  const [leaveEnd, setLeaveEnd] = useState(localDate());
+  const [leaveType, setLeaveType] = useState('CASUAL');
+  const [staffPhone, setStaffPhone] = useState('');
+  const [employeeName, setEmployeeName] = useState('');
+  const [employeePhone, setEmployeePhone] = useState('');
+  const [employeeRole, setEmployeeRole] = useState('Groundskeeper');
+  const [employeePay, setEmployeePay] = useState('15000');
+  const [detailEmployeeId, setDetailEmployeeId] = useState('');
+  const [detailSalaryId, setDetailSalaryId] = useState('');
+  const [detailLeaveId, setDetailLeaveId] = useState('');
+  const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
+  const [editingMethodId, setEditingMethodId] = useState<string | null>(null);
+  const [staffPerms, setStaffPerms] = useState<string[]>([
+    'VIEW_BOOKINGS',
+    'CREATE_BOOKING',
+    'UPDATE_BOOKING',
+  ]);
+  const [generateDays, setGenerateDays] = useState('7');
+  const [salaryBonus, setSalaryBonus] = useState('0');
+  const [salaryCut, setSalaryCut] = useState('0');
+  const [salaryStatus, setSalaryStatus] = useState<'PAID' | 'PENDING'>('PAID');
+  const [turfName, setTurfName] = useState('');
+  const [turfPrice, setTurfPrice] = useState('');
+  const [turfOpen, setTurfOpen] = useState('16:00');
+  const [turfClose, setTurfClose] = useState('23:00');
+  const [turfDuration, setTurfDuration] = useState('60');
+  const [turfImages, setTurfImages] = useState<string[]>([]);
+  const [imageUrl, setImageUrl] = useState('');
+
+  useEffect(() => {
+    if (!isFetchingMe && !isAuthenticated) router.replace('/login?redirect=/owner');
+  }, [isAuthenticated, isFetchingMe, router]);
+
+  const mine = useQuery({
+    queryKey: ['owner-mine'],
+    queryFn: () => ownerService.mine(),
+    enabled: isAuthenticated,
+  });
+
+  const turfs = useMemo(() => {
+    const owned = mine.data?.owned ?? [];
+    const assigned = (mine.data?.staff ?? []).map((row) => row.turf);
+    const map = new Map<string, OwnedTurf>();
+    [...owned, ...assigned].forEach((turf) => map.set(turf.id, turf));
+    return [...map.values()];
+  }, [mine.data]);
+
+  const turfId = turfChoice || turfs[0]?.id || '';
+
+  const bookings = useQuery({
+    queryKey: ['owner-bookings'],
+    queryFn: () => ownerService.bookings(1),
+    enabled: isAuthenticated && tab === 'board',
+  });
+
+  const slots = useQuery({
+    queryKey: ['owner-slots', turfId, date],
+    queryFn: () => turfService.getTurfSlots(turfId, date),
+    enabled: Boolean(turfId) && tab === 'walkin',
+  });
+
+  const methods = useQuery({
+    queryKey: ['owner-methods', turfId],
+    queryFn: () => ownerService.paymentMethods(turfId),
+    enabled: Boolean(turfId) && tab === 'payments',
+  });
+
+  const staff = useQuery({
+    queryKey: ['owner-staff', turfId],
+    queryFn: () => ownerService.staff(turfId),
+    enabled: Boolean(turfId) && tab === 'people',
+  });
+
+  const employees = useQuery({
+    queryKey: ['owner-employees', turfId],
+    queryFn: () => ownerService.employees(turfId),
+    enabled: Boolean(turfId) && tab === 'people',
+  });
+
+  const salaries = useQuery({
+    queryKey: ['owner-salaries', turfId],
+    queryFn: () => ownerService.salaries(turfId),
+    enabled: Boolean(turfId) && tab === 'people',
+  });
+
+  const leaves = useQuery({
+    queryKey: ['owner-leaves', turfId],
+    queryFn: () => ownerService.leaves(turfId),
+    enabled: Boolean(turfId) && tab === 'people',
+  });
+
+  const salarySummary = useQuery({
+    queryKey: ['owner-salary-summary', turfId],
+    queryFn: () => ownerService.salarySummary(turfId),
+    enabled: Boolean(turfId) && tab === 'people',
+  });
+
+  const leaveSummary = useQuery({
+    queryKey: ['owner-leave-summary', turfId],
+    queryFn: () => ownerService.leaveSummary(turfId),
+    enabled: Boolean(turfId) && tab === 'people',
+  });
+
+  const employeeDetail = useQuery({
+    queryKey: ['owner-employee', turfId, detailEmployeeId],
+    queryFn: () => ownerService.employee(turfId, detailEmployeeId),
+    enabled: Boolean(turfId) && Boolean(detailEmployeeId) && tab === 'people',
+  });
+
+  const salaryDetail = useQuery({
+    queryKey: ['owner-salary', turfId, detailSalaryId],
+    queryFn: () => ownerService.salary(turfId, detailSalaryId),
+    enabled: Boolean(turfId) && Boolean(detailSalaryId) && tab === 'people',
+  });
+
+  const leaveDetail = useQuery({
+    queryKey: ['owner-leave', turfId, detailLeaveId],
+    queryFn: () => ownerService.leave(turfId, detailLeaveId),
+    enabled: Boolean(turfId) && Boolean(detailLeaveId) && tab === 'people',
+  });
+
+  const report = useQuery({
+    queryKey: ['owner-report', turfId],
+    queryFn: () => ownerService.report(turfId),
+    enabled: Boolean(turfId) && tab === 'report',
+  });
+
+  const turfDetail = useQuery({
+    queryKey: ['owner-turf', turfId],
+    queryFn: () => turfService.getTurfById(turfId),
+    enabled: Boolean(turfId) && tab === 'turf',
+  });
+
+  const [loadedTurfId, setLoadedTurfId] = useState('');
+  const loadedTurf = turfDetail.data;
+  if (loadedTurf && loadedTurf.id !== loadedTurfId) {
+    setLoadedTurfId(loadedTurf.id);
+    setTurfName(loadedTurf.name);
+    setTurfPrice(String(loadedTurf.pricePerHour));
+    setTurfOpen(loadedTurf.openTime.slice(0, 5));
+    setTurfClose(loadedTurf.closeTime.slice(0, 5));
+    setTurfDuration(String(loadedTurf.slotDurationMinutes || 60));
+    setTurfImages(loadedTurf.images ?? []);
+  }
+
+  const refreshBoard = () => {
+    queryClient.invalidateQueries({ queryKey: ['owner-bookings'] });
+    queryClient.invalidateQueries({ queryKey: ['owner-slots'] });
+  };
+
+  const run = (work: () => Promise<unknown>, ok: string) =>
+    work()
+      .then(() => {
+        toast.success(ok);
+        refreshBoard();
+      })
+      .catch((error) => toast.error(getErrorMessage(error)));
+
+  const walkIn = useMutation({
+    mutationFn: () =>
+      ownerService.walkIn({
+        turfId,
+        slotId,
+        date,
+        customerName: walkName.trim(),
+        customerPhone: walkPhone.trim(),
+      }),
+    onSuccess: () => {
+      toast.success('Walk-in booked');
+      setWalkName('');
+      setWalkPhone('');
+      setSlotId('');
+      refreshBoard();
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const saveMethod = useMutation({
+    mutationFn: () => {
+      const body = {
+        provider,
+        accountNumber: accountNumber.trim(),
+        instruction: instruction.trim() || undefined,
+        qrCodeUrl: qrCodeUrl.trim() || undefined,
+      };
+      return editingMethodId
+        ? ownerService.updatePaymentMethod(turfId, editingMethodId, body)
+        : ownerService.addPaymentMethod(turfId, body);
+    },
+    onSuccess: () => {
+      toast.success(editingMethodId ? 'Payment number updated' : 'Payment number saved');
+      setEditingMethodId(null);
+      setAccountNumber('');
+      setInstruction('');
+      setQrCodeUrl('');
+      queryClient.invalidateQueries({ queryKey: ['owner-methods', turfId] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const addStaff = useMutation({
+    mutationFn: () => ownerService.addStaff(turfId, staffPhone.trim(), staffPerms),
+    onSuccess: () => {
+      toast.success('Staff added');
+      setStaffPhone('');
+      queryClient.invalidateQueries({ queryKey: ['owner-staff', turfId] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const addSlot = useMutation({
+    mutationFn: () =>
+      ownerService.customSlot(turfId, {
+        date,
+        startTime: customStart.slice(0, 5),
+        endTime: customEnd.slice(0, 5),
+        customPrice: customPrice ? Number(customPrice) : undefined,
+      }),
+    onSuccess: () => {
+      toast.success('Custom slot added');
+      setCustomPrice('');
+      queryClient.invalidateQueries({ queryKey: ['owner-slots', turfId, date] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const paySalary = useMutation({
+    mutationFn: () => {
+      const now = new Date();
+      return ownerService.paySalary(turfId, salaryEmployeeId, {
+        month: now.getMonth() + 1,
+        year: now.getFullYear(),
+        bonus: Number(salaryBonus || 0),
+        deductions: Number(salaryCut || 0),
+        status: salaryStatus,
+      });
+    },
+    onSuccess: () => {
+      toast.success('Salary recorded');
+      queryClient.invalidateQueries({ queryKey: ['owner-salaries', turfId] });
+      queryClient.invalidateQueries({ queryKey: ['owner-salary-summary', turfId] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const recordLeave = useMutation({
+    mutationFn: () =>
+      ownerService.recordLeave(turfId, leaveEmployeeId, {
+        startDate: leaveStart,
+        endDate: leaveEnd,
+        leaveType,
+        status: 'PENDING',
+      }),
+    onSuccess: () => {
+      toast.success('Leave recorded');
+      queryClient.invalidateQueries({ queryKey: ['owner-leaves', turfId] });
+      queryClient.invalidateQueries({ queryKey: ['owner-leave-summary', turfId] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const saveEmployee = useMutation({
+    mutationFn: () => {
+      const body = {
+        name: employeeName.trim(),
+        phone: employeePhone.trim() || undefined,
+        designation: employeeRole.trim(),
+        baseSalary: Number(employeePay),
+      };
+      return editingEmployeeId
+        ? ownerService.updateEmployee(turfId, editingEmployeeId, body)
+        : ownerService.addEmployee(turfId, { ...body, joiningDate: localDate() });
+    },
+    onSuccess: () => {
+      toast.success(editingEmployeeId ? 'Employee updated' : 'Employee added');
+      setEditingEmployeeId(null);
+      setEmployeeName('');
+      setEmployeePhone('');
+      queryClient.invalidateQueries({ queryKey: ['owner-employees', turfId] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const saveTurf = useMutation({
+    mutationFn: () =>
+      turfService.updateTurf(turfId, {
+        name: turfName.trim(),
+        pricePerHour: Number(turfPrice),
+        openTime: turfOpen.slice(0, 5),
+        closeTime: turfClose.slice(0, 5),
+        slotDurationMinutes: Number(turfDuration) as 30 | 60 | 90,
+        images: turfImages,
+      }),
+    onSuccess: () => {
+      toast.success('Turf updated');
+      queryClient.invalidateQueries({ queryKey: ['owner-turf', turfId] });
+      queryClient.invalidateQueries({ queryKey: ['owner-mine'] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const generateSlots = useMutation({
+    mutationFn: () => ownerService.generateSlots(turfId, Number(generateDays)),
+    onSuccess: () => {
+      toast.success('Slots generated');
+      queryClient.invalidateQueries({ queryKey: ['owner-slots', turfId, date] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  if (!isAuthenticated) return null;
+
+  const turfBookings = (bookings.data?.data ?? []).filter(
+    (row) => !turfId || row.turf?.id === turfId
+  );
+  const metrics = (report.data as { metrics?: Record<string, number> } | undefined)?.metrics;
+
+  return (
+    <main className="min-h-screen bg-[#050811] px-4 py-24 text-white">
+      <div className="mx-auto max-w-5xl space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+              {user?.role === 'ADMIN' ? 'Admin' : 'Owner'}
+            </p>
+            <h1 className="text-2xl font-black">Today&apos;s board</h1>
+          </div>
+          <select
+            className={field + ' w-auto'}
+            value={turfId}
+            onChange={(e) => setTurfId(e.target.value)}
+          >
+            {turfs.map((turf) => (
+              <option key={turf.id} value={turf.id}>
+                {turf.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {mine.isSuccess && turfs.length === 0 && (
+          <p className="rounded-2xl border border-slate-800 p-6 text-sm text-slate-400">
+            This account does not own a turf yet. Create one from the admin turf page, or register
+            as an owner.
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ['board', 'Bookings'],
+              ['walkin', 'Walk-in & slots'],
+              ['payments', 'bKash / Nagad'],
+              ['people', 'Staff'],
+              ['turf', 'Turf'],
+              ['report', 'Report'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide ${
+                tab === key ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 text-slate-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'board' && (
+          <section className="space-y-3">
+            {bookings.isLoading && <p className="text-sm text-slate-500">Loading bookings...</p>}
+            {turfBookings.map((booking) => (
+              <article
+                key={booking.id}
+                className="rounded-2xl border border-slate-800 bg-[#0d1425]/50 p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-black">{customerLabel(booking)}</p>
+                    <p className="text-xs text-slate-400">
+                      {booking.customerPhone || booking.user?.phone || 'No phone'} ·{' '}
+                      {booking.channel} · {booking.status}
+                    </p>
+                    <p className="mt-1 text-sm text-emerald-300">
+                      {booking.slot
+                        ? formatSlotRange(booking.slot.startTime, booking.slot.endTime)
+                        : 'No slot'}{' '}
+                      · ৳{Number(booking.totalAmount)}
+                    </p>
+                    {booking.transactionId && (
+                      <p className="text-xs text-amber-300">
+                        {booking.paymentProvider} {booking.senderNumber} · Trx{' '}
+                        {booking.transactionId}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {booking.channel === 'REQUEST' && booking.status === 'PENDING' && (
+                      <button
+                        className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-slate-950"
+                        onClick={() =>
+                          run(() => ownerService.confirm(booking.id), 'Request confirmed')
+                        }
+                      >
+                        Confirm
+                      </button>
+                    )}
+                    {booking.status !== 'CANCELLED' && booking.paymentStatus !== 'PAID' && (
+                      <button
+                        className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-black"
+                        onClick={() =>
+                          run(
+                            () => ownerService.verifyPayment(booking.id),
+                            'Payment marked received'
+                          )
+                        }
+                      >
+                        Mark paid
+                      </button>
+                    )}
+                    {booking.status === 'PENDING' && (
+                      <button
+                        className="rounded-lg bg-rose-500/20 px-3 py-2 text-xs font-black text-rose-300"
+                        onClick={() => {
+                          const reason = window.prompt('Why reject this payment?');
+                          if (reason?.trim()) {
+                            run(
+                              () => ownerService.rejectPayment(booking.id, reason.trim()),
+                              'Payment rejected'
+                            );
+                          }
+                        }}
+                      >
+                        Reject
+                      </button>
+                    )}
+                    {(booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
+                      <button
+                        className="rounded-lg px-3 py-2 text-xs font-black text-slate-400"
+                        onClick={() =>
+                          run(() => ownerService.cancel(booking.id), 'Booking cancelled')
+                        }
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+            {!bookings.isLoading && turfBookings.length === 0 && (
+              <p className="text-sm text-slate-500">No bookings on this turf yet.</p>
+            )}
+          </section>
+        )}
+
+        {tab === 'walkin' && (
+          <section className="grid gap-6 md:grid-cols-2">
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!slotId) return toast.error('Pick a free slot');
+                walkIn.mutate();
+              }}
+            >
+              <h2 className="font-black">Walk-in</h2>
+              <Calendar
+                mode="single"
+                selected={(() => {
+                  const [year, month, day] = date.split('-').map(Number);
+                  return new Date(year, month - 1, day);
+                })()}
+                onSelect={(selected) => {
+                  if (!selected) return;
+                  const month = String(selected.getMonth() + 1).padStart(2, '0');
+                  const day = String(selected.getDate()).padStart(2, '0');
+                  setDate(`${selected.getFullYear()}-${month}-${day}`);
+                }}
+              />
+              <input
+                className={field}
+                placeholder="Customer name"
+                value={walkName}
+                onChange={(e) => setWalkName(e.target.value)}
+                required
+              />
+              <input
+                className={field}
+                placeholder="01XXXXXXXXX"
+                value={walkPhone}
+                onChange={(e) => setWalkPhone(e.target.value)}
+                required
+              />
+              <button
+                className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                disabled={walkIn.isPending}
+              >
+                Book walk-in
+              </button>
+            </form>
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addSlot.mutate();
+              }}
+            >
+              <h2 className="font-black">Custom slot</h2>
+              <p className="text-xs text-slate-500">
+                Uses the date selected on the walk-in form. Times stay 24-hour for the API.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  className={field}
+                  type="time"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  required
+                />
+                <input
+                  className={field}
+                  type="time"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  required
+                />
+              </div>
+              <input
+                className={field}
+                type="number"
+                min={0}
+                placeholder="Price, blank uses turf price"
+                value={customPrice}
+                onChange={(e) => setCustomPrice(e.target.value)}
+              />
+              <button
+                className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
+                disabled={addSlot.isPending}
+              >
+                Add slot
+              </button>
+            </form>
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const days = Number(generateDays);
+                if (!Number.isInteger(days) || days < 1 || days > 30) {
+                  toast.error('Choose between 1 and 30 days');
+                  return;
+                }
+                generateSlots.mutate();
+              }}
+            >
+              <h2 className="font-black">Generate upcoming slots</h2>
+              <p className="text-xs text-slate-500">
+                Fills the turf opening hours for the next few days. Existing slots stay as they are.
+              </p>
+              <input
+                className={field}
+                type="number"
+                min={1}
+                max={30}
+                value={generateDays}
+                onChange={(e) => setGenerateDays(e.target.value)}
+              />
+              <button
+                className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
+                disabled={generateSlots.isPending}
+              >
+                Generate
+              </button>
+            </form>
+            <div className="space-y-2 md:col-span-2">
+              {(slots.data?.slots ?? []).map((slot) => {
+                const taken = slot.isBooked || slot.isBlocked;
+                return (
+                  <div
+                    key={slot.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-800 px-3 py-2"
+                  >
+                    <button
+                      type="button"
+                      disabled={taken}
+                      onClick={() => setSlotId(slot.id)}
+                      className={`text-left text-sm font-bold ${slotId === slot.id ? 'text-emerald-300' : 'text-white'} disabled:text-slate-600`}
+                    >
+                      {formatSlotTime(slot.startTime)} – {formatSlotTime(slot.endTime)}
+                      {slot.isBooked ? ' · booked' : slot.isBlocked ? ' · blocked' : ''}
+                    </button>
+                    {!slot.isBooked && (
+                      <div className="flex gap-3">
+                        <button
+                          className="text-xs font-black text-slate-400"
+                          onClick={() =>
+                            run(
+                              () =>
+                                ownerService.blockSlot(
+                                  turfId,
+                                  slot.id,
+                                  !slot.isBlocked,
+                                  slot.isBlocked ? undefined : 'Blocked by owner'
+                                ),
+                              slot.isBlocked ? 'Slot opened' : 'Slot blocked'
+                            )
+                          }
+                        >
+                          {slot.isBlocked ? 'Unblock' : 'Block'}
+                        </button>
+                        <button
+                          className="text-xs font-black text-rose-300"
+                          onClick={() =>
+                            run(
+                              () => ownerService.deleteSlot(turfId, slot.id),
+                              'Slot deleted'
+                            ).then(() =>
+                              queryClient.invalidateQueries({
+                                queryKey: ['owner-slots', turfId, date],
+                              })
+                            )
+                          }
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {tab === 'payments' && (
+          <section className="grid gap-6 md:grid-cols-2">
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveMethod.mutate();
+              }}
+            >
+              <h2 className="font-black">{editingMethodId ? 'Update number' : 'Payment number'}</h2>
+              <select
+                className={field}
+                value={provider}
+                onChange={(e) => setProvider(e.target.value)}
+              >
+                {['BKASH', 'NAGAD', 'ROCKET', 'UPAY', 'BANK', 'CASH'].map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+              <input
+                className={field}
+                placeholder="Account number"
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                required
+              />
+              <input
+                className={field}
+                placeholder="Send money and share the TrxID"
+                value={instruction}
+                onChange={(e) => setInstruction(e.target.value)}
+              />
+              <input
+                className={field}
+                placeholder="QR image link"
+                value={qrCodeUrl}
+                onChange={(e) => setQrCodeUrl(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <button
+                  className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                  disabled={saveMethod.isPending}
+                >
+                  {editingMethodId ? 'Update' : 'Save'}
+                </button>
+                {editingMethodId && (
+                  <button
+                    type="button"
+                    className="h-10 rounded-lg px-4 text-xs font-black text-slate-400"
+                    onClick={() => {
+                      setEditingMethodId(null);
+                      setAccountNumber('');
+                      setInstruction('');
+                      setQrCodeUrl('');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+            <div className="space-y-2">
+              {(Array.isArray(methods.data) ? methods.data : []).map((method) => (
+                <div key={method.id} className="rounded-xl border border-slate-800 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-black">
+                        {method.provider}{' '}
+                        <span className={method.isActive ? 'text-emerald-400' : 'text-slate-500'}>
+                          {method.isActive ? 'On' : 'Off'}
+                        </span>
+                      </p>
+                      <p className="text-sm text-emerald-300">{method.accountNumber}</p>
+                      {method.instruction && (
+                        <p className="text-xs text-slate-400">{method.instruction}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button
+                        className="text-xs font-black text-slate-300"
+                        onClick={() => {
+                          setEditingMethodId(method.id);
+                          setProvider(method.provider);
+                          setAccountNumber(method.accountNumber);
+                          setInstruction(method.instruction || '');
+                          setQrCodeUrl(method.qrCodeUrl || '');
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="text-xs font-black text-amber-300"
+                        onClick={() =>
+                          run(
+                            () =>
+                              ownerService.updatePaymentMethod(turfId, method.id, {
+                                isActive: !method.isActive,
+                              }),
+                            method.isActive ? 'Number turned off' : 'Number turned on'
+                          ).then(() =>
+                            queryClient.invalidateQueries({ queryKey: ['owner-methods', turfId] })
+                          )
+                        }
+                      >
+                        {method.isActive ? 'Turn off' : 'Turn on'}
+                      </button>
+                      <button
+                        className="text-xs font-black text-rose-300"
+                        onClick={() =>
+                          run(
+                            () => ownerService.deletePaymentMethod(turfId, method.id),
+                            'Number deleted'
+                          ).then(() =>
+                            queryClient.invalidateQueries({ queryKey: ['owner-methods', turfId] })
+                          )
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                  {method.qrCodeUrl && (
+                    // External QR links are not in the image allow-list.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={method.qrCodeUrl}
+                      alt={`${method.provider} QR`}
+                      className="mt-2 h-24 w-24 rounded-lg bg-white object-contain"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {tab === 'people' && (
+          <section className="grid gap-6 md:grid-cols-2">
+            <div className="space-y-3">
+              <form
+                className="space-y-3 rounded-2xl border border-slate-800 p-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  addStaff.mutate();
+                }}
+              >
+                <h2 className="font-black">Staff account</h2>
+                <p className="text-xs text-slate-500">
+                  They must already have a TurfBook account with this phone.
+                </p>
+                <input
+                  className={field}
+                  placeholder="01XXXXXXXXX"
+                  value={staffPhone}
+                  onChange={(e) => setStaffPhone(e.target.value)}
+                  required
+                />
+                <div className="grid gap-2">
+                  {PERMISSIONS.map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2 text-xs text-slate-300">
+                      <Checkbox
+                        checked={staffPerms.includes(key)}
+                        onCheckedChange={() =>
+                          setStaffPerms((current) =>
+                            current.includes(key)
+                              ? current.filter((item) => item !== key)
+                              : [...current, key]
+                          )
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <button
+                  className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                  disabled={staffPerms.length === 0}
+                >
+                  Add staff
+                </button>
+              </form>
+              {(Array.isArray(staff.data) ? staff.data : []).map((member) => (
+                <div
+                  key={member.id}
+                  className="space-y-2 rounded-xl border border-slate-800 px-3 py-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-bold">{member.user.name}</p>
+                      <p className="text-xs text-slate-400">{member.user.phone}</p>
+                    </div>
+                    <button
+                      className="text-xs font-black text-rose-300"
+                      onClick={() =>
+                        run(
+                          () => ownerService.removeStaff(turfId, member.user.id),
+                          'Staff removed'
+                        ).then(() =>
+                          queryClient.invalidateQueries({ queryKey: ['owner-staff', turfId] })
+                        )
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <div className="grid gap-1">
+                    {PERMISSIONS.map(([key, label]) => (
+                      <label key={key} className="flex items-center gap-2 text-xs text-slate-400">
+                        <Checkbox
+                          checked={member.permissions.includes(key)}
+                          onCheckedChange={() => {
+                            const next = member.permissions.includes(key)
+                              ? member.permissions.filter((item) => item !== key)
+                              : [...member.permissions, key];
+                            if (next.length === 0) {
+                              toast.error('Keep at least one permission');
+                              return;
+                            }
+                            run(
+                              () => ownerService.updateStaff(turfId, member.user.id, next),
+                              'Permissions updated'
+                            ).then(() =>
+                              queryClient.invalidateQueries({ queryKey: ['owner-staff', turfId] })
+                            );
+                          }}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveEmployee.mutate();
+              }}
+            >
+              <h2 className="font-black">{editingEmployeeId ? 'Update employee' : 'Employee'}</h2>
+              <input
+                className={field}
+                placeholder="Name"
+                value={employeeName}
+                onChange={(e) => setEmployeeName(e.target.value)}
+                required
+              />
+              <input
+                className={field}
+                placeholder="01XXXXXXXXX"
+                value={employeePhone}
+                onChange={(e) => setEmployeePhone(e.target.value)}
+              />
+              <input
+                className={field}
+                placeholder="Designation"
+                value={employeeRole}
+                onChange={(e) => setEmployeeRole(e.target.value)}
+                required
+              />
+              <input
+                className={field}
+                type="number"
+                min={0}
+                value={employeePay}
+                onChange={(e) => setEmployeePay(e.target.value)}
+                required
+              />
+              <div className="flex gap-2">
+                <button
+                  className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                  disabled={saveEmployee.isPending}
+                >
+                  {editingEmployeeId ? 'Save changes' : 'Add employee'}
+                </button>
+                {editingEmployeeId && (
+                  <button
+                    type="button"
+                    className="h-10 px-4 text-xs font-black text-slate-400"
+                    onClick={() => {
+                      setEditingEmployeeId(null);
+                      setEmployeeName('');
+                      setEmployeePhone('');
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2 pt-2">
+                {(employees.data?.data ?? []).map((employee) => (
+                  <div
+                    key={employee.id}
+                    className="flex items-center justify-between gap-2 text-sm text-slate-300"
+                  >
+                    <p>
+                      {employee.name} · {employee.designation} · ৳{Number(employee.baseSalary)}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="text-xs font-black text-slate-300"
+                        onClick={() => {
+                          setEditingEmployeeId(employee.id);
+                          setEmployeeName(employee.name);
+                          setEmployeePhone(employee.phone || '');
+                          setEmployeeRole(employee.designation);
+                          setEmployeePay(String(Number(employee.baseSalary)));
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="text-xs font-black text-slate-300"
+                        onClick={() => setDetailEmployeeId(employee.id)}
+                      >
+                        History
+                      </button>
+                      <button
+                        type="button"
+                        className="text-xs font-black text-rose-300"
+                        onClick={() =>
+                          run(
+                            () => ownerService.deleteEmployee(turfId, employee.id),
+                            'Employee removed'
+                          ).then(() =>
+                            queryClient.invalidateQueries({ queryKey: ['owner-employees', turfId] })
+                          )
+                        }
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {employeeDetail.data && (
+                <div className="rounded-xl border border-slate-800 p-3 text-sm text-slate-300">
+                  <p className="font-black text-white">{employeeDetail.data.name}</p>
+                  <p>
+                    {employeeDetail.data.phone || 'No phone'} ·{' '}
+                    {employeeDetail.data.email || 'No email'}
+                  </p>
+                  <p>
+                    Paid ৳{Number(employeeDetail.data.stats?.totalSalaryPaid || 0)} · Leave days{' '}
+                    {Number(employeeDetail.data.stats?.totalLeavesTaken || 0)}
+                  </p>
+                  {employeeDetail.data.notes && <p>{employeeDetail.data.notes}</p>}
+                </div>
+              )}
+            </form>
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!salaryEmployeeId) return toast.error('Pick an employee');
+                paySalary.mutate();
+              }}
+            >
+              <h2 className="font-black">Salary this month</h2>
+              {salarySummary.data && (
+                <p className="text-xs text-slate-400">
+                  Paid ৳{Number(salarySummary.data.paid.totalNetAmount || 0)} · Still due ৳
+                  {Number(salarySummary.data.pending.totalNetAmount || 0)}
+                </p>
+              )}
+              <select
+                className={field}
+                value={salaryEmployeeId}
+                onChange={(e) => setSalaryEmployeeId(e.target.value)}
+              >
+                <option value="">Select employee</option>
+                {(employees.data?.data ?? []).map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.name}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  className={field}
+                  type="number"
+                  min={0}
+                  placeholder="Bonus"
+                  value={salaryBonus}
+                  onChange={(e) => setSalaryBonus(e.target.value)}
+                />
+                <input
+                  className={field}
+                  type="number"
+                  min={0}
+                  placeholder="Deduction"
+                  value={salaryCut}
+                  onChange={(e) => setSalaryCut(e.target.value)}
+                />
+                <RadioGroup
+                  value={salaryStatus}
+                  onValueChange={(value) => setSalaryStatus(value as 'PAID' | 'PENDING')}
+                  className="col-span-3 grid grid-cols-2"
+                >
+                  <label className="flex items-center gap-2 text-xs text-slate-300">
+                    <RadioGroupItem value="PAID" />
+                    Paid cash
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-slate-300">
+                    <RadioGroupItem value="PENDING" />
+                    Still due
+                  </label>
+                </RadioGroup>
+              </div>
+              <button
+                className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                disabled={paySalary.isPending}
+              >
+                Record salary
+              </button>
+              <div className="space-y-2">
+                {(salaries.data?.data ?? []).map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex items-center justify-between gap-2 text-sm text-slate-300"
+                  >
+                    <p>
+                      {row.employee?.name} · {row.month}/{row.year} · ৳{Number(row.netAmount)} ·{' '}
+                      {row.status}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="text-xs font-black text-sky-300"
+                        onClick={() => setDetailSalaryId(row.id)}
+                      >
+                        Detail
+                      </button>
+                      {row.status === 'PENDING' && (
+                        <button
+                          type="button"
+                          className="text-xs font-black text-emerald-300"
+                          onClick={() =>
+                            run(
+                              () => ownerService.updateSalary(turfId, row.id, { status: 'PAID' }),
+                              'Salary marked paid'
+                            ).then(() => {
+                              queryClient.invalidateQueries({
+                                queryKey: ['owner-salaries', turfId],
+                              });
+                              queryClient.invalidateQueries({
+                                queryKey: ['owner-salary-summary', turfId],
+                              });
+                            })
+                          }
+                        >
+                          Mark paid
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="text-xs font-black text-rose-300"
+                        onClick={() =>
+                          run(
+                            () => ownerService.deleteSalary(turfId, row.id),
+                            'Salary deleted'
+                          ).then(() => {
+                            queryClient.invalidateQueries({ queryKey: ['owner-salaries', turfId] });
+                            queryClient.invalidateQueries({
+                              queryKey: ['owner-salary-summary', turfId],
+                            });
+                          })
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {salaryDetail.data && (
+                <div className="rounded-xl border border-slate-800 p-3 text-sm text-slate-300">
+                  <p className="font-black text-white">
+                    {salaryDetail.data.employee?.name} · {salaryDetail.data.month}/
+                    {salaryDetail.data.year}
+                  </p>
+                  <p>
+                    {salaryDetail.data.employee?.designation || 'Staff'} ·{' '}
+                    {salaryDetail.data.employee?.phone || 'No phone'}
+                  </p>
+                  <p>
+                    Base ৳{Number(salaryDetail.data.baseAmount)} · Bonus ৳
+                    {Number(salaryDetail.data.bonus)} · Cut ৳{Number(salaryDetail.data.deductions)}{' '}
+                    · Net ৳{Number(salaryDetail.data.netAmount)}
+                  </p>
+                  <p>
+                    {salaryDetail.data.status}
+                    {salaryDetail.data.paymentMethod ? ` · ${salaryDetail.data.paymentMethod}` : ''}
+                    {salaryDetail.data.paidBy
+                      ? ` · recorded by ${salaryDetail.data.paidBy.name}`
+                      : ''}
+                  </p>
+                  {salaryDetail.data.notes && <p>{salaryDetail.data.notes}</p>}
+                </div>
+              )}
+            </form>
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!leaveEmployeeId) return toast.error('Pick an employee');
+                recordLeave.mutate();
+              }}
+            >
+              <h2 className="font-black">Leave</h2>
+              {leaveSummary.data && (
+                <p className="text-xs text-slate-400">
+                  Approved {leaveSummary.data.totalApprovedLeavesCount} records ·{' '}
+                  {leaveSummary.data.totalApprovedDaysCount} days
+                </p>
+              )}
+              <select
+                className={field}
+                value={leaveEmployeeId}
+                onChange={(e) => setLeaveEmployeeId(e.target.value)}
+              >
+                <option value="">Select employee</option>
+                {(employees.data?.data ?? []).map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.name}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  className={field}
+                  type="date"
+                  value={leaveStart}
+                  onChange={(e) => setLeaveStart(e.target.value)}
+                  required
+                />
+                <input
+                  className={field}
+                  type="date"
+                  value={leaveEnd}
+                  onChange={(e) => setLeaveEnd(e.target.value)}
+                  required
+                />
+              </div>
+              <select
+                className={field}
+                value={leaveType}
+                onChange={(e) => setLeaveType(e.target.value)}
+              >
+                {['CASUAL', 'SICK', 'UNPAID', 'OTHER'].map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+              <button
+                className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                disabled={recordLeave.isPending}
+              >
+                Record leave
+              </button>
+              <div className="space-y-2">
+                {(leaves.data?.data ?? []).map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300"
+                  >
+                    <p>
+                      {row.employee?.name} · {row.leaveType} · {String(row.startDate).slice(0, 10)}{' '}
+                      to {String(row.endDate).slice(0, 10)} · {row.status}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="text-xs font-black text-sky-300"
+                        onClick={() => setDetailLeaveId(row.id)}
+                      >
+                        Detail
+                      </button>
+                      {row.status === 'PENDING' && (
+                        <>
+                          <button
+                            type="button"
+                            className="text-xs font-black text-emerald-300"
+                            onClick={() =>
+                              run(
+                                () => ownerService.updateLeave(turfId, row.id, 'APPROVED'),
+                                'Leave approved'
+                              ).then(() => {
+                                queryClient.invalidateQueries({
+                                  queryKey: ['owner-leaves', turfId],
+                                });
+                                queryClient.invalidateQueries({
+                                  queryKey: ['owner-leave-summary', turfId],
+                                });
+                              })
+                            }
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            className="text-xs font-black text-rose-300"
+                            onClick={() =>
+                              run(
+                                () => ownerService.updateLeave(turfId, row.id, 'REJECTED'),
+                                'Leave rejected'
+                              ).then(() => {
+                                queryClient.invalidateQueries({
+                                  queryKey: ['owner-leaves', turfId],
+                                });
+                                queryClient.invalidateQueries({
+                                  queryKey: ['owner-leave-summary', turfId],
+                                });
+                              })
+                            }
+                          >
+                            Reject
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        className="text-xs font-black text-rose-300"
+                        onClick={() =>
+                          run(() => ownerService.deleteLeave(turfId, row.id), 'Leave deleted').then(
+                            () => {
+                              queryClient.invalidateQueries({ queryKey: ['owner-leaves', turfId] });
+                              queryClient.invalidateQueries({
+                                queryKey: ['owner-leave-summary', turfId],
+                              });
+                            }
+                          )
+                        }
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {leaveDetail.data && (
+                <div className="rounded-xl border border-slate-800 p-3 text-sm text-slate-300">
+                  <p className="font-black text-white">
+                    {leaveDetail.data.employee?.name} · {leaveDetail.data.leaveType}
+                  </p>
+                  <p>
+                    {leaveDetail.data.employee?.designation || 'Staff'} ·{' '}
+                    {leaveDetail.data.employee?.phone || 'No phone'}
+                  </p>
+                  <p>
+                    {String(leaveDetail.data.startDate).slice(0, 10)} to{' '}
+                    {String(leaveDetail.data.endDate).slice(0, 10)} · {leaveDetail.data.daysCount}{' '}
+                    day{leaveDetail.data.daysCount === 1 ? '' : 's'} · {leaveDetail.data.status}
+                  </p>
+                  <p>
+                    {leaveDetail.data.approvedBy
+                      ? `Approved by ${leaveDetail.data.approvedBy.name}`
+                      : 'No approver yet'}
+                  </p>
+                  {leaveDetail.data.reason && <p>{leaveDetail.data.reason}</p>}
+                </div>
+              )}
+            </form>
+          </section>
+        )}
+
+        {tab === 'turf' && (
+          <section className="grid gap-6 md:grid-cols-2">
+            <form
+              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveTurf.mutate();
+              }}
+            >
+              <h2 className="font-black">Turf details</h2>
+              <input
+                className={field}
+                value={turfName}
+                onChange={(e) => setTurfName(e.target.value)}
+                required
+              />
+              <input
+                className={field}
+                type="number"
+                min={100}
+                value={turfPrice}
+                onChange={(e) => setTurfPrice(e.target.value)}
+                required
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  className={field}
+                  type="time"
+                  value={turfOpen}
+                  onChange={(e) => setTurfOpen(e.target.value)}
+                  required
+                />
+                <input
+                  className={field}
+                  type="time"
+                  value={turfClose}
+                  onChange={(e) => setTurfClose(e.target.value)}
+                  required
+                />
+              </div>
+              <select
+                className={field}
+                value={turfDuration}
+                onChange={(e) => setTurfDuration(e.target.value)}
+              >
+                <option value="30">30 minutes</option>
+                <option value="60">60 minutes</option>
+                <option value="90">90 minutes</option>
+              </select>
+              <button
+                className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                disabled={saveTurf.isPending}
+              >
+                Save turf
+              </button>
+            </form>
+            <div className="space-y-3 rounded-2xl border border-slate-800 p-4">
+              <h2 className="font-black">Photos</h2>
+              <p className="text-xs text-slate-500">
+                Paste an image link. File upload needs Cloudinary, which is empty in this demo.
+              </p>
+              <form
+                className="flex gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const next = imageUrl.trim();
+                  if (!next) return;
+                  setTurfImages((current) => [...current, next]);
+                  setImageUrl('');
+                }}
+              >
+                <input
+                  className={field}
+                  placeholder="https://..."
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                />
+                <button className="h-10 shrink-0 rounded-lg bg-slate-800 px-3 text-xs font-black uppercase">
+                  Add
+                </button>
+              </form>
+              {turfImages.map((url) => (
+                <div key={url} className="flex items-center justify-between gap-3">
+                  {/* Owner-supplied links are outside the Next image allow-list. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="h-16 w-24 rounded-lg object-cover" />
+                  <button
+                    className="text-xs font-black text-rose-300"
+                    onClick={() =>
+                      setTurfImages((current) => current.filter((item) => item !== url))
+                    }
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <p className="text-xs text-slate-500">
+                Removing a photo here takes effect when you save the turf.
+              </p>
+            </div>
+          </section>
+        )}
+
+        {tab === 'report' && (
+          <section className="space-y-4 rounded-2xl border border-slate-800 p-4">
+            <h2 className="font-black">This month</h2>
+            {metrics && (
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <Stat label="Bookings" value={metrics.totalBookings} />
+                <Stat label="Walk-ins" value={metrics.walkInBookings} />
+                <Stat label="Collected" value={`৳${metrics.totalAdvanceReceived}`} />
+                <Stat label="Due" value={`৳${metrics.totalDueAmount}`} />
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button
+                className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-black"
+                onClick={() =>
+                  ownerService
+                    .downloadReport(turfId, 'excel')
+                    .catch((error) => toast.error(getErrorMessage(error)))
+                }
+              >
+                Excel
+              </button>
+              <button
+                className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-black"
+                onClick={() =>
+                  ownerService
+                    .downloadReport(turfId, 'pdf')
+                    .catch((error) => toast.error(getErrorMessage(error)))
+                }
+              >
+                PDF
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-xl bg-slate-950 p-3">
+      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">{label}</p>
+      <p className="text-lg font-black">{value ?? 0}</p>
+    </div>
+  );
+}

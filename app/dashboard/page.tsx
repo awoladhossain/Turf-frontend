@@ -15,6 +15,7 @@ import healthService from '@/services/health.service';
 import paymentService from '@/services/payment.service';
 import reviewService from '@/services/review.service';
 import turfService from '@/services/turf.service';
+import { formatSlotRange, formatSlotTime } from '@/lib/utils';
 import { Booking } from '@/types/booking.types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -707,7 +708,7 @@ export default function DashboardPage() {
                       month: 'short',
                       day: 'numeric',
                     })}{' '}
-                    at {myConfirmed[0].slot.startTime}
+                    at {formatSlotTime(myConfirmed[0].slot.startTime)}
                   </p>
                 </div>
               ) : (
@@ -1096,7 +1097,10 @@ export default function DashboardPage() {
                                   <div>{dateStr}</div>
                                   <div className="text-[9px] text-emerald-400 mt-0.5">
                                     {booking.slot
-                                      ? `${booking.slot.startTime} - ${booking.slot.endTime}`
+                                      ? formatSlotRange(
+                                          booking.slot.startTime,
+                                          booking.slot.endTime
+                                        )
                                       : 'Time Slot'}
                                   </div>
                                 </td>
@@ -1369,7 +1373,10 @@ export default function DashboardPage() {
                               <span className="text-white font-bold mt-1 block flex items-center gap-1">
                                 <Clock className="h-3.5 w-3.5 text-emerald-400" />
                                 {activeBooking.slot
-                                  ? `${activeBooking.slot.startTime} - ${activeBooking.slot.endTime}`
+                                  ? formatSlotRange(
+                                      activeBooking.slot.startTime,
+                                      activeBooking.slot.endTime
+                                    )
                                   : 'N/A'}
                               </span>
                             </div>
@@ -1544,7 +1551,7 @@ export default function DashboardPage() {
                               <span className="flex items-center gap-1 text-slate-400">
                                 <Clock className="h-3.5 w-3.5 text-emerald-455" />
                                 {booking.slot
-                                  ? `${booking.slot.startTime} - ${booking.slot.endTime}`
+                                  ? formatSlotRange(booking.slot.startTime, booking.slot.endTime)
                                   : 'Time'}
                               </span>
                             </motion.div>

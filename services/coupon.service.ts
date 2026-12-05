@@ -39,6 +39,11 @@ class CouponService {
   /**
    * Get coupon details by ID (Admin only).
    */
+  async getActiveCoupons(): Promise<Coupon[]> {
+    const response = await api.get<Coupon[]>('/coupons/active');
+    return response.data;
+  }
+
   async getCouponById(id: string): Promise<Coupon> {
     const response = await api.get<Coupon>(`/coupons/${id}`);
     return response.data;

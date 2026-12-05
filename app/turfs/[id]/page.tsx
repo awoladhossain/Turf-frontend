@@ -3,13 +3,12 @@ import { useSpotlight } from '@/hooks/useSpotlight';
 
 import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
-import Image from 'next/image';
 import { useAuth } from '@/hooks/useAuth';
 import turfService from '@/services/turf.service';
 import bookingService from '@/services/booking.service';
 import couponService from '@/services/coupon.service';
 import reviewService from '@/services/review.service';
-import { useQuery, useMutation, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { ApiError } from '@/types/api.types';
 import gsap from 'gsap';
@@ -22,7 +21,6 @@ import {
   DollarSign,
   MapPin,
   PenSquare,
-  ShieldAlert,
   Sparkles,
   Star,
   Trophy,
@@ -32,6 +30,8 @@ import { useParams, useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { getErrorMessage } from '@/services/api';
+import ownerService from '@/services/owner.service';
+import { formatSlotRange, formatSlotTime } from '@/lib/utils';
 
 const generateDateOptions = () => {
   const dates = [];
@@ -59,6 +59,7 @@ const generateDateOptions = () => {
 export default function TurfDetailPage() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { isAuthenticated, user } = useAuth();
 
   // Generate date options for the next 7 days
@@ -68,6 +69,12 @@ export default function TurfDetailPage() {
   const [selectedDate, setSelectedDate] = useState<string>(() => dateOptions[0]?.iso || '');
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [payProvider, setPayProvider] = useState('BKASH');
+  const [senderNumber, setSenderNumber] = useState('');
+  const [trxId, setTrxId] = useState('');
+  const [advance, setAdvance] = useState('');
   const [couponCode, setCouponCode] = useState<string>('');
   const [isValidatingCoupon, setIsValidatingCoupon] = useState<boolean>(false);
   const [appliedCoupon, setAppliedCoupon] = useState<
@@ -88,7 +95,6 @@ export default function TurfDetailPage() {
   // Refs for animations
   const { containerRef: pageContainerRef, handleMouseMove } = useSpotlight();
   const contentGridRef = useRef<HTMLDivElement>(null);
-  const loginAlertRef = useRef<HTMLDivElement>(null);
   const orbitRef = useRef<HTMLDivElement>(null);
 
   // 1. Fetch live turf details & available slots for the selected date
@@ -100,7 +106,7 @@ export default function TurfDetailPage() {
   } = useQuery({
     queryKey: ['turf-slots', id, selectedDate],
     queryFn: () => turfService.getTurfSlots(id, selectedDate),
-    enabled: !!id && !!selectedDate && isAuthenticated,
+    enabled: !!id && !!selectedDate,
     retry: 1,
     placeholderData: keepPreviousData,
   });
@@ -109,6 +115,13 @@ export default function TurfDetailPage() {
   const slots = slotsData?.slots || [];
 
   // Fetch reviews for the turf
+  const { data: payNumbers } = useQuery({
+    queryKey: ['turf-pay-numbers', id],
+    queryFn: () => ownerService.paymentMethods(id, false),
+    enabled: !!id,
+  });
+  const paymentNumbers = Array.isArray(payNumbers) ? payNumbers : [];
+
   const { data: reviewsData } = useQuery({
     queryKey: ['turf-reviews', id],
     queryFn: () => reviewService.getReviewsForTurf(id, 1, 50),
@@ -122,23 +135,6 @@ export default function TurfDetailPage() {
     const totalRating = reviewsList.reduce((acc, r) => acc + r.rating, 0);
     return (totalRating / reviewsList.length).toFixed(1);
   }, [reviewsList]);
-
-  // Setup GSAP animation for login alert warning card
-  useEffect(() => {
-    if (!isAuthenticated) {
-      const ctx = gsap.context(() => {
-        gsap.set(loginAlertRef.current, { opacity: 0, scale: 0.95, y: 30 });
-        gsap.to(loginAlertRef.current, {
-          opacity: 1,
-          scale: 1,
-          y: 0,
-          duration: 0.8,
-          ease: 'power3.out',
-        });
-      }, pageContainerRef);
-      return () => ctx.revert();
-    }
-  }, [isAuthenticated]);
 
   // Setup GSAP entrance animations for details page once loaded
   const isInitialLoad = !isLoading && !!turf;
@@ -180,8 +176,17 @@ export default function TurfDetailPage() {
       date: string;
       notes?: string;
       couponCode?: string;
+      paymentProvider?: string;
+      senderNumber?: string;
+      transactionId?: string;
+      advanceAmount?: number;
     }) => bookingService.createBooking(dto),
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
+      if (variables.transactionId) {
+        toast.success('Slot reserved. The turf will confirm your payment.');
+        router.push('/dashboard');
+        return;
+      }
       toast.success('Successfully reserved slot! Proceeding to Payment... ⚽💳');
       router.push(`/checkout/${data.id}`);
     },
@@ -192,9 +197,57 @@ export default function TurfDetailPage() {
   });
 
   // Handle booking process
+  const requestMutation = useMutation({
+    mutationFn: () =>
+      ownerService.requestSlot(id, {
+        slotId: selectedSlotId,
+        date: selectedDate,
+        customerName: guestName.trim(),
+        customerPhone: guestPhone.trim(),
+        notes: notes || undefined,
+        ...paymentFields(),
+      }),
+    onSuccess: () => {
+      toast.success('Request sent. The turf will confirm this slot.');
+      setGuestName('');
+      setGuestPhone('');
+      setSenderNumber('');
+      setTrxId('');
+      setAdvance('');
+      setSelectedSlotId('');
+      queryClient.invalidateQueries({ queryKey: ['turf-slots', id] });
+    },
+    onError: (error: AxiosError<ApiError>) => {
+      toast.error(error?.response?.data?.message || 'Could not send the request.');
+    },
+  });
+
+  const paymentFields = () => {
+    const hasPayment = Boolean(senderNumber.trim() || trxId.trim() || advance.trim());
+    const advanceAmount = advance.trim() ? Number(advance) : undefined;
+    return {
+      paymentProvider: hasPayment ? payProvider : undefined,
+      senderNumber: senderNumber.trim() || undefined,
+      transactionId: trxId.trim() || undefined,
+      advanceAmount: Number.isFinite(advanceAmount) ? advanceAmount : undefined,
+    };
+  };
+
   const handleBooking = () => {
     if (!selectedSlotId) {
       toast.error('Please select a slot to book!');
+      return;
+    }
+    if (advance.trim() && Number(advance) < 0) {
+      toast.error('Advance cannot be negative.');
+      return;
+    }
+    if (!isAuthenticated) {
+      if (guestName.trim().length < 2 || !guestPhone.trim()) {
+        toast.error('Add your name and phone so the turf can confirm.');
+        return;
+      }
+      requestMutation.mutate();
       return;
     }
     bookingMutation.mutate({
@@ -203,6 +256,7 @@ export default function TurfDetailPage() {
       date: selectedDate,
       notes: notes || undefined,
       couponCode: appliedCoupon ? couponCode : undefined,
+      ...paymentFields(),
     });
   };
 
@@ -244,9 +298,9 @@ export default function TurfDetailPage() {
   }, [selectedSlotDetails]);
 
   const baseBookingAmount = useMemo(() => {
-    if (!turf) return 0;
-    return Number(turf.pricePerHour) * durationHours;
-  }, [turf, durationHours]);
+    if (!selectedSlotDetails) return Number(turf?.pricePerHour) || 0;
+    return Number(selectedSlotDetails.customPrice ?? turf?.pricePerHour) || 0;
+  }, [selectedSlotDetails, turf]);
 
   const handleApplyCoupon = async () => {
     if (!couponCode.trim()) {
@@ -275,60 +329,6 @@ export default function TurfDetailPage() {
       setIsValidatingCoupon(false);
     }
   };
-
-  // --- protected State for Unauthenticated Guest Users ---
-  if (!isAuthenticated) {
-    return (
-      <div
-        ref={pageContainerRef}
-        onMouseMove={handleMouseMove}
-        className="min-h-screen w-full flex flex-col items-center justify-center bg-[#050811] text-white p-4 font-jakarta relative overflow-hidden"
-        style={
-          {
-            '--spotlight-x': '50%',
-            '--spotlight-y': '50%',
-          } as React.CSSProperties
-        }
-      >
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#111b2d_1px,transparent_1px),linear-gradient(to_bottom,#111b2d_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-[0.12] pointer-events-none" />
-
-        <div
-          ref={loginAlertRef}
-          className="relative z-10 text-center space-y-6 max-w-md p-8 sm:p-10 rounded-[32px] bg-[#0d1425]/30 border border-slate-800/80 backdrop-blur-3xl shadow-2xl"
-        >
-          <div className="h-16 w-16 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-4 animate-pulse">
-            <ShieldAlert className="h-8 w-8 text-emerald-400" />
-          </div>
-          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-            Authentication Required
-          </h2>
-          <p className="text-xs text-slate-400 font-semibold leading-relaxed">
-            To secure game bookings, slots must be associated with a TurfBook account. Please log in
-            to view availability, pricing, and book your slots.
-          </p>
-
-          <div className="pt-2 flex flex-col gap-3">
-            <Magnetic range={15} actionStrength={0.2}>
-              <Button
-                onClick={() => router.push(`/login?redirect=/turfs/${id}`)}
-                className="w-full h-11 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer active:scale-95 transition-all shadow-lg shadow-emerald-950/40"
-              >
-                Sign In to Account
-              </Button>
-            </Magnetic>
-
-            <button
-              onClick={() => router.push('/turfs')}
-              className="text-[10px] font-black text-slate-500 uppercase tracking-widest hover:text-white transition-colors duration-300 flex items-center justify-center gap-1 cursor-pointer mx-auto mt-2"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Back to Turf Hub
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   // --- Loader State ---
   if (isLoading) {
@@ -446,13 +446,12 @@ export default function TurfDetailPage() {
           <div className="lg:col-span-2 space-y-6">
             {/* Banner Section */}
             <div className="animate-fade relative h-72 sm:h-96 w-full rounded-3xl overflow-hidden border border-slate-900 bg-slate-950 shadow-2xl">
-              <Image
+              {/* Owner photo links are not limited to the Next image host list. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={displayImage}
                 alt={turf.name}
-                fill
-                sizes="(max-width: 1024px) 100vw, 768px"
                 className="h-full w-full object-cover opacity-80"
-                priority
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
 
@@ -530,7 +529,7 @@ export default function TurfDetailPage() {
                       Operational Hours
                     </p>
                     <p className="text-white font-semibold leading-relaxed mt-1">
-                      {turf.openTime} AM - {turf.closeTime} PM
+                      {formatSlotRange(turf.openTime, turf.closeTime)}
                     </p>
                   </div>
                 </div>
@@ -598,15 +597,15 @@ export default function TurfDetailPage() {
                   >
                     {slots.map((slot) => {
                       const isSelected = selectedSlotId === slot.id;
-                      const isBooked = slot.isBooked;
+                      const unavailable = slot.isBooked || Boolean(slot.isBlocked);
 
                       return (
                         <button
                           key={slot.id}
-                          onClick={() => !isBooked && setSelectedSlotId(slot.id)}
-                          disabled={isBooked}
+                          onClick={() => !unavailable && setSelectedSlotId(slot.id)}
+                          disabled={unavailable}
                           className={`h-12 px-4 rounded-xl border flex items-center justify-between transition-all duration-300 cursor-pointer ${
-                            isBooked
+                            unavailable
                               ? 'bg-[#050811]/40 border-slate-950 text-slate-600 cursor-not-allowed'
                               : isSelected
                                 ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400'
@@ -614,14 +613,16 @@ export default function TurfDetailPage() {
                           }`}
                         >
                           <div className="text-left leading-none">
-                            <p className="text-xs font-black">{slot.startTime}</p>
+                            <p className="text-xs font-black">{formatSlotTime(slot.startTime)}</p>
                             <p className="text-[8px] font-bold opacity-60 mt-0.5">
-                              until {slot.endTime}
+                              {slot.isBlocked && !slot.isBooked
+                                ? 'Blocked'
+                                : `until ${formatSlotTime(slot.endTime)}`}
                             </p>
                           </div>
 
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${isBooked ? 'bg-slate-700' : isSelected ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-600'}`}
+                            className={`h-1.5 w-1.5 rounded-full ${unavailable ? 'bg-slate-700' : isSelected ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-600'}`}
                           />
                         </button>
                       );
@@ -653,7 +654,7 @@ export default function TurfDetailPage() {
                       <div className="flex justify-between items-start">
                         <div>
                           <p className="text-xs font-black text-white">
-                            {review.user?.name || 'Anonymous Player'}
+                            {review.userName || review.user?.name || 'Anonymous Player'}
                           </p>
                           <p className="text-[9px] font-bold text-slate-500 mt-0.5">
                             {new Date(review.createdAt).toLocaleDateString('en-US', {
@@ -733,14 +734,14 @@ export default function TurfDetailPage() {
                 <span className="text-slate-500">Slot Time</span>
                 <span className="text-slate-200 font-semibold">
                   {selectedSlotDetails
-                    ? `${selectedSlotDetails.startTime} - ${selectedSlotDetails.endTime}`
+                    ? formatSlotRange(selectedSlotDetails.startTime, selectedSlotDetails.endTime)
                     : 'Select a Slot'}
                 </span>
               </div>
 
               <div className="flex justify-between items-center py-2 border-b border-slate-900/50">
-                <span className="text-slate-500">Hourly Cost</span>
-                <span className="text-white font-black">৳{turf.pricePerHour}</span>
+                <span className="text-slate-500">Slot price</span>
+                <span className="text-white font-black">৳{baseBookingAmount}</span>
               </div>
 
               {/* Coupon inputs */}
@@ -791,6 +792,90 @@ export default function TurfDetailPage() {
                 </div>
               )}
 
+              {paymentNumbers.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+                  <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">
+                    Send the slot price here
+                  </p>
+                  {paymentNumbers.map((method) => (
+                    <div key={method.id} className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-black text-white">{method.provider}</p>
+                        <p className="text-sm font-black text-emerald-300">
+                          {method.accountNumber}
+                        </p>
+                        {method.instruction && (
+                          <p className="text-[11px] text-slate-400">{method.instruction}</p>
+                        )}
+                      </div>
+                      {method.qrCodeUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={method.qrCodeUrl}
+                          alt={`${method.provider} QR`}
+                          className="h-16 w-16 rounded-md bg-white object-contain"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="space-y-2 pt-1">
+                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">
+                  Payment you already sent
+                </label>
+                <select
+                  value={payProvider}
+                  onChange={(e) => setPayProvider(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                >
+                  {['BKASH', 'NAGAD', 'ROCKET', 'UPAY', 'BANK', 'CASH'].map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+                <input
+                  value={senderNumber}
+                  onChange={(e) => setSenderNumber(e.target.value)}
+                  placeholder="Number you sent from"
+                  className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                />
+                <input
+                  value={trxId}
+                  onChange={(e) => setTrxId(e.target.value)}
+                  placeholder="TrxID"
+                  className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                />
+                <input
+                  value={advance}
+                  onChange={(e) => setAdvance(e.target.value)}
+                  type="number"
+                  min={0}
+                  placeholder="Advance amount, optional"
+                  className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                />
+              </div>
+
+              {!isAuthenticated && (
+                <div className="space-y-2 pt-1">
+                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">
+                    Your name and phone
+                  </label>
+                  <input
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="Name"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                  />
+                  <input
+                    value={guestPhone}
+                    onChange={(e) => setGuestPhone(e.target.value)}
+                    placeholder="01XXXXXXXXX"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                  />
+                </div>
+              )}
+
               {/* Notes Input field */}
               <div className="space-y-2 pt-1">
                 <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">
@@ -829,10 +914,6 @@ export default function TurfDetailPage() {
                           ৳{baseBookingAmount}
                         </p>
                       )}
-                      <span className="text-[9px] text-slate-500 font-normal">
-                        {' '}
-                        / {durationHours} {durationHours === 1 ? 'hr' : 'hrs'}
-                      </span>
                     </div>
                   </div>
 
@@ -847,10 +928,18 @@ export default function TurfDetailPage() {
                 <Magnetic range={20} actionStrength={0.25}>
                   <Button
                     onClick={handleBooking}
-                    disabled={!selectedSlotId || bookingMutation.isPending}
+                    disabled={
+                      !selectedSlotId || bookingMutation.isPending || requestMutation.isPending
+                    }
                     className="w-full h-11 bg-gradient-to-r from-emerald-600 to-[#1e6b3e] hover:from-emerald-500 hover:to-[#195933] text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg border border-emerald-500/10 active:scale-95 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
                   >
-                    <span>{bookingMutation.isPending ? 'Processing...' : 'Proceed to Book'}</span>
+                    <span>
+                      {bookingMutation.isPending || requestMutation.isPending
+                        ? 'Processing...'
+                        : isAuthenticated
+                          ? 'Proceed to Book'
+                          : 'Request this slot'}
+                    </span>
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </Magnetic>

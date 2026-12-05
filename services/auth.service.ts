@@ -49,6 +49,11 @@ class AuthService {
     return response.data;
   }
 
+  async resendVerification(email: string): Promise<{ message: string }> {
+    const response = await api.post<{ message: string }>('/auth/resend-verification', { email });
+    return response.data;
+  }
+
   async forgotPassword(email: string): Promise<{ message: string }> {
     const response = await api.post<{ message: string }>('/auth/forgot-password', { email });
     return response.data;

@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import paymentService from '@/services/payment.service';
 import bookingService from '@/services/booking.service';
+import { formatSlotRange } from '@/lib/utils';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { useAuth } from '@/hooks/useAuth';
 import { Payment } from '@/types/booking.types';
@@ -295,7 +296,7 @@ export default function PaymentStatusPage() {
                     </span>
                     <span className="text-slate-205 font-semibold mt-0.5 block">
                       {booking.slot
-                        ? `${booking.slot.startTime} - ${booking.slot.endTime}`
+                        ? formatSlotRange(booking.slot.startTime, booking.slot.endTime)
                         : 'Confirmed Slot'}
                     </span>
                   </div>

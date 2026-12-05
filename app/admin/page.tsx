@@ -43,6 +43,7 @@ import turfService from '@/services/turf.service';
 import couponService from '@/services/coupon.service';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { Button } from '@/components/ui/button';
+import { formatSlotRange } from '@/lib/utils';
 import Magnetic from '@/components/ui/Magnetic';
 
 // --- CUSTOM RESIZE OBSERVER HOOK ---
@@ -939,7 +940,8 @@ export default function AdminDashboardPage() {
                       />
                     </div>
                     <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                      Showing {usersData?.data?.length || 0} of {usersData?.total || 0} accounts
+                      Showing {usersData?.data?.length || 0} of {usersData?.meta?.total || 0}{' '}
+                      accounts
                     </div>
                   </div>
 
@@ -1026,14 +1028,14 @@ export default function AdminDashboardPage() {
                                   <button
                                     onClick={() => toggleStatusMutation.mutate(u.id)}
                                     disabled={toggleStatusMutation.isPending || u.id === user.id}
-                                    title={u.isVerified ? 'Unverify Account' : 'Verify Account'}
+                                    title={u.isActive ? 'Disable account' : 'Enable account'}
                                     className={`p-2 rounded-lg border transition-all cursor-pointer disabled:opacity-40 active:scale-95 flex items-center justify-center ${
-                                      u.isVerified
+                                      u.isActive
                                         ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-455 border-rose-500/20'
                                         : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-455 border-emerald-500/20'
                                     }`}
                                   >
-                                    {u.isVerified ? (
+                                    {u.isActive ? (
                                       <UserX className="h-3.5 w-3.5" />
                                     ) : (
                                       <UserCheck className="h-3.5 w-3.5" />
@@ -1070,7 +1072,7 @@ export default function AdminDashboardPage() {
                   )}
 
                   {/* Pagination Footer */}
-                  {usersData?.pagination && usersData.pagination.totalPages > 1 && (
+                  {usersData?.meta && usersData.meta.totalPages > 1 && (
                     <div className="flex items-center justify-between border-t border-slate-900 pt-5">
                       <Button
                         onClick={() => setUsersPage((prev) => Math.max(prev - 1, 1))}
@@ -1080,15 +1082,13 @@ export default function AdminDashboardPage() {
                         Previous
                       </Button>
                       <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                        Page {usersPage} of {usersData.pagination.totalPages}
+                        Page {usersPage} of {usersData.meta.totalPages}
                       </span>
                       <Button
                         onClick={() =>
-                          setUsersPage((prev) =>
-                            Math.min(prev + 1, usersData.pagination.totalPages)
-                          )
+                          setUsersPage((prev) => Math.min(prev + 1, usersData.meta.totalPages))
                         }
-                        disabled={usersPage === usersData.pagination.totalPages}
+                        disabled={usersPage === usersData.meta.totalPages}
                         className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
                       >
                         Next
@@ -1135,7 +1135,7 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                      Showing {bookingsData?.data?.length || 0} of {bookingsData?.total || 0}{' '}
+                      Showing {bookingsData?.data?.length || 0} of {bookingsData?.meta?.total || 0}{' '}
                       records
                     </div>
                   </div>
@@ -1202,7 +1202,9 @@ export default function AdminDashboardPage() {
                                       : 'N/A'}
                                   </span>
                                   <span className="text-emerald-450 font-bold">
-                                    {b.slot ? `${b.slot.startTime} - ${b.slot.endTime}` : 'N/A'}
+                                    {b.slot
+                                      ? formatSlotRange(b.slot.startTime, b.slot.endTime)
+                                      : 'N/A'}
                                   </span>
                                 </div>
                               </td>
@@ -1256,7 +1258,7 @@ export default function AdminDashboardPage() {
                   )}
 
                   {/* Pagination Footer */}
-                  {bookingsData?.pagination && bookingsData.pagination.totalPages > 1 && (
+                  {bookingsData?.meta && bookingsData.meta.totalPages > 1 && (
                     <div className="flex items-center justify-between border-t border-slate-900 pt-5">
                       <Button
                         onClick={() => setBookingsPage((prev) => Math.max(prev - 1, 1))}
@@ -1266,15 +1268,15 @@ export default function AdminDashboardPage() {
                         Previous
                       </Button>
                       <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                        Page {bookingsPage} of {bookingsData.pagination.totalPages}
+                        Page {bookingsPage} of {bookingsData.meta.totalPages}
                       </span>
                       <Button
                         onClick={() =>
                           setBookingsPage((prev) =>
-                            Math.min(prev + 1, bookingsData.pagination.totalPages)
+                            Math.min(prev + 1, bookingsData.meta.totalPages)
                           )
                         }
-                        disabled={bookingsPage === bookingsData.pagination.totalPages}
+                        disabled={bookingsPage === bookingsData.meta.totalPages}
                         className="h-10 bg-slate-950 border border-slate-900 hover:bg-slate-900 text-slate-300 text-[10px] font-black uppercase tracking-widest px-4 rounded-xl cursor-pointer disabled:opacity-40"
                       >
                         Next
@@ -1838,7 +1840,7 @@ export default function AdminDashboardPage() {
                                 <td className="p-4">
                                   <div className="flex flex-col text-[10px] text-slate-450">
                                     <span>
-                                      Usages: {c._count?.usages || 0} / {c.usageLimit || '∞'}
+                                      Usages: {c._count?.couponUsages || 0} / {c.usageLimit || '∞'}
                                     </span>
                                     <span>User Limit: {c.userUsageLimit}</span>
                                   </div>
@@ -1895,8 +1897,19 @@ export default function AdminDashboardPage() {
                                     <button
                                       onClick={() => {
                                         setSelectedCoupon(c);
-                                        resetCouponForm(c);
                                         setIsEditModalOpen(true);
+                                        couponService
+                                          .getCouponById(c.id)
+                                          .then((fresh) => {
+                                            setSelectedCoupon(fresh);
+                                            resetCouponForm(fresh);
+                                          })
+                                          .catch(() => {
+                                            resetCouponForm(c);
+                                            toast.error(
+                                              'Latest coupon could not be loaded. Showing the list copy.'
+                                            );
+                                          });
                                       }}
                                       title="Edit Coupon"
                                       className="p-2 rounded-lg border bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center"

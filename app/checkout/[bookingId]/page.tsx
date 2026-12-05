@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
 import bookingService from '@/services/booking.service';
+import { formatSlotRange } from '@/lib/utils';
 import paymentService from '@/services/payment.service';
 import CheckoutForm from '@/components/checkout/CheckoutForm';
 import { useSpotlight } from '@/hooks/useSpotlight';
@@ -24,7 +25,9 @@ import {
 import Link from 'next/link';
 
 // Load Stripe publishable key outside component to prevent multiple initializations
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || 'pk_test_placeholder');
+const stripePromise = loadStripe(
+  process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || 'pk_test_placeholder'
+);
 
 export default function CheckoutPage() {
   const { bookingId } = useParams() as { bookingId: string };
@@ -161,8 +164,8 @@ export default function CheckoutPage() {
           </div>
           <h2 className="text-xl font-black text-white">Checkout Initialization Failed</h2>
           <p className="text-xs text-slate-400 font-semibold leading-relaxed">
-            There was an issue initializing your transaction. The slot may have expired or is already
-            paid.
+            There was an issue initializing your transaction. The slot may have expired or is
+            already paid.
           </p>
           <button
             onClick={() => router.push('/profile')}
@@ -314,7 +317,7 @@ export default function CheckoutPage() {
                       </p>
                       <p className="text-white font-semibold mt-1">
                         {booking.slot
-                          ? `${booking.slot.startTime} - ${booking.slot.endTime}`
+                          ? formatSlotRange(booking.slot.startTime, booking.slot.endTime)
                           : 'Pending Slot'}
                       </p>
                     </div>

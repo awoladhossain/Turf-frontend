@@ -4,13 +4,15 @@ import { useSpotlight } from '@/hooks/useSpotlight';
 import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
 import { useAuth } from '@/hooks/useAuth';
-import turfService from '@/services/turf.service';
 import adminService from '@/services/admin.service';
 import { getErrorMessage } from '@/services/api';
+import turfService from '@/services/turf.service';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
 import gsap from 'gsap';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
+  Check,
+  ChevronDown,
   ChevronLeft,
   Clock,
   DollarSign,
@@ -20,10 +22,8 @@ import {
   PenSquare,
   ShieldAlert,
   Sparkles,
-  Trophy,
   Trash2,
-  ChevronDown,
-  Check,
+  Trophy,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -221,13 +221,16 @@ export default function CreateTurfPage() {
     e.preventDefault();
 
     if (!name.trim()) return toast.error('Name is required!');
+    if (!description.trim() || description.trim().length < 10) {
+      return toast.error('Description must be at least 10 characters long!');
+    }
     if (!address.trim()) return toast.error('Address is required!');
     if (!city.trim()) return toast.error('City is required!');
-    if (pricePerHour <= 0) return toast.error('Price per hour must be positive!');
+    if (pricePerHour < 100) return toast.error('Price per hour must be at least 100!');
 
     createMutation.mutate({
       name: name.trim(),
-      description: description.trim() || undefined,
+      description: description.trim(),
       address: address.trim(),
       city: city.trim(),
       sportType,

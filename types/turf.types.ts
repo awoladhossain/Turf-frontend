@@ -10,6 +10,7 @@ export interface Turf {
   pricePerHour: number;
   openTime: string;
   closeTime: string;
+  slotDurationMinutes?: number;
   isActive: boolean;
   images: string[];
   createdAt: string;
@@ -22,6 +23,8 @@ export interface Slot {
   startTime: string;
   endTime: string;
   isBooked: boolean;
+  isBlocked?: boolean;
+  customPrice?: string | number | null;
 }
 
 export interface TurfQueryParams {

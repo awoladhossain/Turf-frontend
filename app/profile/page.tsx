@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import Magnetic from '@/components/ui/Magnetic';
 import { useAuth } from '@/hooks/useAuth';
 import bookingService from '@/services/booking.service';
+import { formatSlotRange } from '@/lib/utils';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 import { ApiError } from '@/types/api.types';
@@ -615,7 +616,7 @@ export default function ProfilePage() {
                                 <Clock className="h-3.5 w-3.5 text-slate-600 shrink-0" />
                                 <span>
                                   {booking.slot
-                                    ? `${booking.slot.startTime} - ${booking.slot.endTime}`
+                                    ? formatSlotRange(booking.slot.startTime, booking.slot.endTime)
                                     : 'Time Slot'}
                                 </span>
                               </div>

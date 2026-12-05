@@ -14,12 +14,14 @@ import {
   Clock,
   Copy,
   Gift,
-  RefreshCw,
   Sparkles,
   Ticket,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import couponService from '@/services/coupon.service';
+import turfService from '@/services/turf.service';
 import toast from 'react-hot-toast';
 
 // Register ScrollTrigger safely
@@ -29,11 +31,11 @@ if (typeof window !== 'undefined') {
 
 // Offer Type Definitions
 interface Offer {
-  id: number;
+  id: string;
   title: string;
   description: string;
   discount: string;
-  discountValue: number; // numeric percentage or flat value
+  discountValue: number;
   discountType: 'percentage' | 'flat';
   code: string;
   validUntil: string;
@@ -41,55 +43,10 @@ interface Offer {
   bgGradient: string;
 }
 
-// Premium Unified Coupon Data
-const PREMIUM_OFFERS: Offer[] = [
-  {
-    id: 1,
-    title: 'Midnight Madness',
-    description:
-      'রাত ১০টার পরের যেকোনো স্লট বুকিংয়ে ফ্ল্যাট ৩০% ডিসকাউন্ট! বন্ধুদের নিয়ে চলে আসুন লেট-নাইট ম্যাচের রোমাঞ্চ নিতে।',
-    discount: '30% OFF',
-    discountValue: 0.3,
-    discountType: 'percentage',
-    code: 'MIDNIGHT30',
-    validUntil: 'June 30, 2026',
-    tag: '⚡ Best Value',
-    bgGradient: 'from-purple-500/10 via-slate-900/10 to-emerald-500/5',
-  },
-  {
-    id: 2,
-    title: 'Weekend Kickoff',
-    description:
-      'শুক্রবার এবং শনিবারের যেকোনো ফুটবল বা ক্রিকেট স্লট বুকিংয়ে পেয়ে যান ৫০০ টাকা সোজা ক্যাশব্যাক।',
-    discount: '৳500 FLAT',
-    discountValue: 500,
-    discountType: 'flat',
-    code: 'WEEKEND500',
-    validUntil: 'July 15, 2026',
-    tag: '🔥 Popular',
-    bgGradient: 'from-emerald-500/10 via-slate-900/10 to-teal-500/5',
-  },
-  {
-    id: 3,
-    title: 'First Match Special',
-    description:
-      'টার্ফবুক অ্যাপে আপনার প্রথম বুকিং? প্রমো কোডটি ব্যবহার করুন এবং প্রথম ম্যাচের ভাড়ায় লুফে নিন ১৫% ছাড়।',
-    discount: '15% OFF',
-    discountValue: 0.15,
-    discountType: 'percentage',
-    code: 'PLAYFREE15',
-    validUntil: 'Dec 31, 2026',
-    tag: '🎉 New Player',
-    bgGradient: 'from-blue-500/10 via-slate-900/10 to-emerald-500/5',
-  },
-];
-
-// Mock Real-Time Claimed Feed Ticker Data
-const MOCK_CLAIMED_DEALS = [
-  { player: 'Sadman S.', location: 'Dhanmondi', deal: 'MIDNIGHT30', time: 'Just now' },
-  { player: 'Mahmudul H.', location: 'Banani', deal: 'WEEKEND500', time: '3 mins ago' },
-  { player: 'Rafsan J.', location: 'Mirpur', deal: 'PLAYFREE15', time: '12 mins ago' },
-  { player: 'Tahmid C.', location: 'Gulshan', deal: 'MIDNIGHT30', time: '25 mins ago' },
+const OFFER_GRADIENTS = [
+  'from-purple-500/10 via-slate-900/10 to-emerald-500/5',
+  'from-emerald-500/10 via-slate-900/10 to-teal-500/5',
+  'from-blue-500/10 via-slate-900/10 to-emerald-500/5',
 ];
 
 export default function OffersPage() {
@@ -97,9 +54,46 @@ export default function OffersPage() {
   const [activeTab, setActiveTab] = useState<'ALL' | 'PERCENTAGE' | 'FLAT'>('ALL');
 
   // Interactive Calculator State
-  const [calcArena, setCalcArena] = useState<'gulshan' | 'dhanmondi' | 'mirpur'>('gulshan');
+  const [calcArenaChoice, setCalcArena] = useState('');
   const [calcHours, setCalcHours] = useState(1);
-  const [calcCoupon, setCalcCoupon] = useState<string>('MIDNIGHT30');
+  const [calcCouponChoice, setCalcCoupon] = useState('');
+  const couponsQuery = useQuery({
+    queryKey: ['active-coupons'],
+    queryFn: () => couponService.getActiveCoupons(),
+  });
+  const turfsQuery = useQuery({
+    queryKey: ['public-turfs'],
+    queryFn: () => turfService.getAllTurfs({ limit: 12 }),
+  });
+  const offers = useMemo<Offer[]>(() => {
+    return (couponsQuery.data ?? []).map((coupon, index) => {
+      const percentage = coupon.discountType === 'PERCENTAGE';
+      const value = Number(coupon.discountValue);
+      return {
+        id: coupon.id,
+        title: coupon.code,
+        description: coupon.description || 'অ্যাডমিনের চালু কুপন। বুকিংয়ের সময় কোডটি দিন।',
+        discount: percentage ? `${value}% OFF` : `৳${value} OFF`,
+        discountValue: percentage ? value / 100 : value,
+        discountType: percentage ? 'percentage' : 'flat',
+        code: coupon.code,
+        validUntil: new Date(coupon.validUntil).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }),
+        tag: percentage ? 'Percentage' : 'Fixed',
+        bgGradient: OFFER_GRADIENTS[index % OFFER_GRADIENTS.length],
+      };
+    });
+  }, [couponsQuery.data]);
+  const arenas = useMemo(() => turfsQuery.data?.data ?? [], [turfsQuery.data]);
+  const calcArena = arenas.some((turf) => turf.id === calcArenaChoice)
+    ? calcArenaChoice
+    : (arenas[0]?.id ?? '');
+  const calcCoupon = offers.some((offer) => offer.code === calcCouponChoice)
+    ? calcCouponChoice
+    : (offers[0]?.code ?? '');
 
   // Gamified Scratch Card State
   const [scratchState, setScratchState] = useState<'UNSCRATCHED' | 'REVEALED'>('UNSCRATCHED');
@@ -131,11 +125,12 @@ export default function OffersPage() {
   // --- Real-time Claim Ticker Cycle ---
   const [tickerIndex, setTickerIndex] = useState(0);
   useEffect(() => {
+    if (!offers.length) return;
     const interval = setInterval(() => {
-      setTickerIndex((prev) => (prev + 1) % MOCK_CLAIMED_DEALS.length);
+      setTickerIndex((prev) => (prev + 1) % offers.length);
     }, 6000);
     return () => clearInterval(interval);
-  }, []);
+  }, [offers.length]);
 
   // --- GSAP Entrances and Scroll Animations ---
   useEffect(() => {
@@ -380,23 +375,9 @@ export default function OffersPage() {
   };
 
   // --- Pricing Calculation Values ---
-  const arenaPrices = {
-    gulshan: { name: "Chef's Table Courts", rate: 2500 },
-    dhanmondi: { name: 'Jaff Arena', rate: 2200 },
-    mirpur: { name: 'Mirpur Turf City', rate: 1800 },
-  };
-
-  const activePromo =
-    PREMIUM_OFFERS.find((o) => o.code === calcCoupon) ||
-    (calcCoupon === 'SECRET40'
-      ? {
-          code: 'SECRET40',
-          discountValue: 0.4,
-          discountType: 'percentage' as const,
-        }
-      : null);
-
-  const originalPrice = arenaPrices[calcArena].rate * calcHours;
+  const selectedArena = arenas.find((turf) => turf.id === calcArena) ?? arenas[0];
+  const activePromo = offers.find((offer) => offer.code === calcCoupon) ?? null;
+  const originalPrice = Number(selectedArena?.pricePerHour || 0) * calcHours;
   let discountAmount = 0;
   if (activePromo) {
     if (activePromo.discountType === 'percentage') {
@@ -408,7 +389,7 @@ export default function OffersPage() {
   const finalPrice = Math.max(0, originalPrice - discountAmount);
 
   // Tab Filtering
-  const filteredOffers = PREMIUM_OFFERS.filter((offer) => {
+  const filteredOffers = offers.filter((offer) => {
     if (activeTab === 'ALL') return true;
     if (activeTab === 'PERCENTAGE') return offer.discountType === 'percentage';
     if (activeTab === 'FLAT') return offer.discountType === 'flat';
@@ -493,12 +474,17 @@ export default function OffersPage() {
           <div className="h-9 overflow-hidden bg-[#0d1425]/30 border border-slate-900 rounded-full px-5 py-1.5 flex items-center justify-center gap-2.5 text-[10px] font-bold text-slate-500 uppercase tracking-wider backdrop-blur-md">
             <div className="h-2 w-2 bg-emerald-500 rounded-full animate-ping" />
             <div className="transition-all duration-500 transform font-mono">
-              ⚡ <span className="text-white">{MOCK_CLAIMED_DEALS[tickerIndex].player}</span> from{' '}
-              {MOCK_CLAIMED_DEALS[tickerIndex].location} claimed{' '}
-              <span className="text-emerald-400 font-black">
-                {MOCK_CLAIMED_DEALS[tickerIndex].deal}
-              </span>{' '}
-              ({MOCK_CLAIMED_DEALS[tickerIndex].time})
+              {offers.length ? (
+                <>
+                  Active code{' '}
+                  <span className="text-emerald-400 font-black">{offers[tickerIndex]?.code}</span>{' '}
+                  until {offers[tickerIndex]?.validUntil}
+                </>
+              ) : couponsQuery.isError ? (
+                'কুপন তালিকা লোড হয়নি'
+              ) : (
+                'এখন কোনো চালু কুপন নেই'
+              )}
             </div>
           </div>
         </header>
@@ -537,6 +523,13 @@ export default function OffersPage() {
 
           {/* Luxury Ticket Stub Cards Grid */}
           <div ref={offersGridRef} className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {couponsQuery.isLoading && <p className="text-sm text-slate-400">কুপন লোড হচ্ছে।</p>}
+            {couponsQuery.isError && (
+              <p className="text-sm text-slate-400">চালু কুপনের তালিকা এখন লোড হয়নি।</p>
+            )}
+            {!couponsQuery.isLoading && !couponsQuery.isError && filteredOffers.length === 0 && (
+              <p className="text-sm text-slate-400">অ্যাডমিন এখনও কোনো চালু কুপন দেয়নি।</p>
+            )}
             {filteredOffers.map((offer) => (
               <div
                 key={offer.id}
@@ -642,12 +635,9 @@ export default function OffersPage() {
                 <Gift className="h-3 w-3 text-emerald-400" />
                 <span>Gamified Loyalty</span>
               </div>
-              <h3 className="text-base sm:text-lg font-black text-white">
-                Daily Secret Scratch Card
-              </h3>
+              <h3 className="text-base sm:text-lg font-black text-white">Active coupon</h3>
               <p className="text-[11px] sm:text-xs text-slate-400 font-semibold leading-relaxed">
-                টার্ফবুকের পক্ষ থেকে আপনার জন্য একটি সারপ্রাইজ উপহার! নিচের কার্ডটি স্ক্র্যাচ করে
-                আজকের সিক্রেট ডিসকাউন্ট কুপনটি আনলক করুন।
+                কার্ড ঘষলে তালিকার প্রথম চালু কুপন দেখা যাবে। আলাদা সিক্রেট কোড নেই।
               </p>
             </div>
 
@@ -707,11 +697,11 @@ export default function OffersPage() {
                   >
                     <div className="flex items-center justify-center gap-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full w-fit mx-auto animate-pulse">
                       <Sparkles className="h-3 w-3 fill-emerald-400 text-emerald-400" />
-                      <span>Unlocked 40% VIP Discount</span>
+                      <span>{offers[0] ? offers[0].discount : 'No active coupon'}</span>
                     </div>
 
                     <div className="font-mono text-xl sm:text-2xl font-black tracking-widest text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.06)]">
-                      SECRET40
+                      {offers[0]?.code || 'NONE'}
                     </div>
 
                     {/* Copy & Apply Secret Code buttons */}
@@ -719,15 +709,16 @@ export default function OffersPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          navigator.clipboard.writeText('SECRET40');
-                          toast.success('VIP Promo Code copied!');
+                          if (!offers[0]) return;
+                          navigator.clipboard.writeText(offers[0].code);
+                          toast.success('Coupon code copied');
                         }}
                         className="flex-1 py-2 rounded-xl bg-slate-900 border border-slate-850 hover:bg-slate-850 text-slate-350 hover:text-white font-bold text-[9px] uppercase tracking-widest transition-all cursor-pointer active:scale-95"
                       >
                         Copy
                       </button>
                       <button
-                        onClick={() => handleApplyCode('SECRET40')}
+                        onClick={() => offers[0] && handleApplyCode(offers[0].code)}
                         className="flex-1 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-400 font-bold text-[9px] uppercase tracking-widest transition-all cursor-pointer active:scale-95"
                       >
                         Apply
@@ -770,32 +761,31 @@ export default function OffersPage() {
                   Select Arena
                 </label>
                 <div className="grid grid-cols-3 gap-2">
-                  {(['gulshan', 'dhanmondi', 'mirpur'] as const).map((key) => (
+                  {arenas.slice(0, 6).map((turf) => (
                     <button
-                      key={key}
+                      key={turf.id}
                       type="button"
-                      onClick={() => setCalcArena(key)}
+                      onClick={() => setCalcArena(turf.id)}
                       className={`p-2.5 rounded-xl border text-left transition-all duration-300 relative overflow-hidden group/arena cursor-pointer ${
-                        calcArena === key
+                        calcArena === turf.id
                           ? 'bg-emerald-500/10 border-emerald-500/40 text-white shadow-[0_0_15px_rgba(16,185,129,0.15)]'
                           : 'bg-[#050811] border-slate-900 text-slate-400 hover:border-slate-800'
                       }`}
                     >
                       <span className="text-[7px] text-slate-500 uppercase tracking-widest font-black block">
-                        {key === 'gulshan' ? 'Gulshan' : key === 'dhanmondi' ? 'Banani' : 'Mirpur'}
+                        {turf.city}
                       </span>
                       <span className="text-[9px] font-black block truncate mt-0.5">
-                        {key === 'gulshan'
-                          ? "Chef's Table"
-                          : key === 'dhanmondi'
-                            ? 'Jaff'
-                            : 'Turf City'}
+                        {turf.name}
                       </span>
                       <span className="text-[9px] font-mono text-emerald-450 mt-1 block">
-                        ৳{key === 'gulshan' ? '2.5k' : key === 'dhanmondi' ? '2.2k' : '1.8k'}/hr
+                        ৳{Number(turf.pricePerHour)}/slot
                       </span>
                     </button>
                   ))}
+                  {arenas.length === 0 && (
+                    <p className="text-xs text-slate-400">কোনো মাঠ পাওয়া যায়নি।</p>
+                  )}
                 </div>
               </div>
 
@@ -828,12 +818,12 @@ export default function OffersPage() {
                     onChange={(e) => setCalcCoupon(e.target.value)}
                     className="w-full h-9 px-3 bg-[#050811] border border-slate-900 outline-none text-xs font-semibold text-white rounded-xl focus:border-emerald-500/25 appearance-none cursor-pointer"
                   >
-                    <option value="MIDNIGHT30">MIDNIGHT30 (30% OFF)</option>
-                    <option value="WEEKEND500">WEEKEND500 (৳500 Cashback)</option>
-                    <option value="PLAYFREE15">PLAYFREE15 (15% OFF)</option>
-                    {scratchState === 'REVEALED' && (
-                      <option value="SECRET40">SECRET40 (40% VIP OFF)</option>
-                    )}
+                    {offers.length === 0 && <option value="">No active coupon</option>}
+                    {offers.map((offer) => (
+                      <option key={offer.id} value={offer.code}>
+                        {offer.code} ({offer.discount})
+                      </option>
+                    ))}
                   </select>
                   <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500 pointer-events-none" />
                 </div>

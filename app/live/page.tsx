@@ -16,7 +16,10 @@ import {
   Users,
   Volume2,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import turfService from '@/services/turf.service';
+import { formatSlotRange, formatSlotTime } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 // Live Match Stream Type
@@ -37,102 +40,95 @@ interface LiveMatch {
   logoB: string;
 }
 
-// Dhaka Live Broadcasts Data
-const LIVE_BROADCASTS: LiveMatch[] = [
-  {
-    id: 'match-8395',
-    title: 'Dhaka Futsal League - Semi Final',
-    teamA: 'Banani Falcons',
-    teamB: 'Dhanmondi Tigers',
-    scoreA: 3,
-    scoreB: 2,
-    time: '24:15',
-    arena: 'Jaff Arena',
-    sport: 'Football',
-    spectators: 1840,
-    videoUrl: 'https://images.unsplash.com/photo-1517649763962-0c623066013b',
-    status: 'LIVE',
-    logoA: 'BF',
-    logoB: 'DT',
-  },
-  {
-    id: 'match-4829',
-    title: 'Corporate Cricket League Group B',
-    teamA: 'Daffodil Tech',
-    teamB: 'Brain Station 23',
-    scoreA: 84,
-    scoreB: 78,
-    time: 'Over 12.4',
-    arena: "Chef's Table Courts",
-    sport: 'Cricket',
-    spectators: 950,
-    videoUrl: 'https://images.unsplash.com/photo-1531415074968-036ba1b575da',
-    status: 'LIVE',
-    logoA: 'DT',
-    logoB: 'BS',
-  },
-  {
-    id: 'match-2947',
-    title: 'Mirpur Elite Cup 2026',
-    teamA: 'Mirpur United',
-    teamB: 'Uttara Strikers',
-    scoreA: 0,
-    scoreB: 0,
-    time: 'Starts at 9:00 PM',
-    arena: 'Mirpur Turf City',
-    sport: 'Football',
-    spectators: 0,
-    videoUrl: 'https://images.unsplash.com/photo-1575361204480-aadea25e6e68',
-    status: 'UPCOMING',
-    logoA: 'MU',
-    logoB: 'US',
-  },
-];
+const FALLBACK_TURF_IMAGE =
+  'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&q=80&w=800';
 
-// Initial Chat messages
-const INITIAL_CHAT_MESSAGES = [
-  {
-    id: 1,
-    user: 'Rafsan',
-    message: 'Wow, what a goal by Banani Falcons! ⚽',
-    time: '18:40',
-    isPremium: true,
-  },
-  {
-    id: 2,
-    user: 'Tasin',
-    message: "Dhanmondi's goalkeeper made an absolute world-class save just now!",
-    time: '18:41',
-    isPremium: false,
-  },
-  {
-    id: 3,
-    user: 'Sadman',
-    message: 'Go backend in Golang is keeping the stream latency next to zero! Super smooth.',
-    time: '18:42',
-    isPremium: true,
-  },
-  {
-    id: 4,
-    user: 'Mahmudul',
-    message: 'Falcons defense is looking shaky tonight, Tigers can equalize anytime.',
-    time: '18:43',
-    isPremium: false,
-  },
-];
+const EMPTY_MATCH: LiveMatch = {
+  id: '',
+  title: 'আজকের স্লট লোড হচ্ছে',
+  teamA: 'Start',
+  teamB: 'End',
+  scoreA: 0,
+  scoreB: 0,
+  time: '',
+  arena: '',
+  sport: 'Football',
+  spectators: 0,
+  videoUrl: FALLBACK_TURF_IMAGE,
+  status: 'UPCOMING',
+  logoA: 'ST',
+  logoB: 'EN',
+};
+
+function todayDate() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function minutes(value: string) {
+  const [hour, minute] = value.slice(0, 5).split(':').map(Number);
+  return hour * 60 + minute;
+}
 
 export default function LiveStreamPage() {
-  const [selectedMatch, setSelectedMatch] = useState<LiveMatch>(LIVE_BROADCASTS[0]);
-  const [chatMessages, setChatMessages] = useState(INITIAL_CHAT_MESSAGES);
+  const today = todayDate();
+  const slotsQuery = useQuery({
+    queryKey: ['live-slots', today],
+    queryFn: async () => {
+      const turfs = await turfService.getAllTurfs({ limit: 12 });
+      const boards = await Promise.all(
+        turfs.data.map(async (turf) => {
+          const board = await turfService.getTurfSlots(turf.id, today);
+          return board.slots
+            .filter(
+              (slot) =>
+                !slot.isBlocked &&
+                minutes(slot.endTime) > new Date().getHours() * 60 + new Date().getMinutes()
+            )
+            .map((slot) => ({ turf, slot }));
+        })
+      );
+      return boards.flat();
+    },
+  });
+  const broadcasts = useMemo<LiveMatch[]>(() => {
+    const now = new Date().getHours() * 60 + new Date().getMinutes();
+    return (slotsQuery.data ?? []).map(({ turf, slot }) => {
+      const start = minutes(slot.startTime);
+      const live = now >= start && now < minutes(slot.endTime);
+      const photo =
+        turf.images?.find((src) => src.includes('images.unsplash.com')) || FALLBACK_TURF_IMAGE;
+      return {
+        id: slot.id,
+        title: turf.name,
+        teamA: formatSlotTime(slot.startTime),
+        teamB: slot.isBooked ? 'Booked' : 'Open',
+        scoreA: 0,
+        scoreB: 0,
+        time: formatSlotRange(slot.startTime, slot.endTime),
+        arena: `${turf.city} · ৳${Number(slot.customPrice ?? turf.pricePerHour)}`,
+        sport: turf.sportType === 'CRICKET' ? 'Cricket' : 'Football',
+        spectators: 0,
+        videoUrl: photo,
+        status: live ? 'LIVE' : 'UPCOMING',
+        logoA: slot.startTime.slice(0, 2),
+        logoB: slot.endTime.slice(0, 2),
+      };
+    });
+  }, [slotsQuery.data]);
+  const [pickedMatchId, setPickedMatchId] = useState('');
+  const selectedMatch =
+    broadcasts.find((item) => item.id === pickedMatchId) ?? broadcasts[0] ?? EMPTY_MATCH;
+  const [chatMessages, setChatMessages] = useState<
+    { id: number; user: string; message: string; time: string; isPremium: boolean }[]
+  >([]);
   const [newMessage, setNewMessage] = useState('');
-  const [liveSpectators, setLiveSpectators] = useState(LIVE_BROADCASTS[0].spectators);
-  const [activeTab, setActiveTab] = useState<'CHAT' | 'STATS' | 'LINEUPS'>('CHAT');
 
   const handleSelectMatch = (match: LiveMatch) => {
-    setSelectedMatch(match);
-    setScoreA(match.scoreA);
-    setScoreB(match.scoreB);
-    setLiveSpectators(match.spectators);
+    setPickedMatchId(match.id);
+    setScoreA(0);
+    setScoreB(0);
   };
 
   // Animation Refs
@@ -142,73 +138,8 @@ export default function LiveStreamPage() {
   const mainStreamRef = useRef<HTMLDivElement>(null);
   const orbitRef = useRef<HTMLDivElement>(null);
 
-  // --- Dynamic Live Ticker Counter Logic ---
-  useEffect(() => {
-    // Periodically update live spectators to match the interactive Golang streaming engine
-    const interval = setInterval(() => {
-      setLiveSpectators((prev) => prev + Math.floor(Math.random() * 9) - 4);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // --- Match Score and Timer Loop (Simulation) ---
-  const [matchTime, setMatchTime] = useState(24);
-  const [matchSeconds, setMatchSeconds] = useState(15);
-  const [scoreA, setScoreA] = useState(3);
-  const [scoreB, setScoreB] = useState(2);
-
-  useEffect(() => {
-    if (selectedMatch.id !== 'match-8395') return;
-
-    const timer = setInterval(() => {
-      setMatchSeconds((sec) => {
-        if (sec >= 59) {
-          setMatchTime((t) => t + 1);
-          return 0;
-        }
-        return sec + 1;
-      });
-    }, 1000);
-
-    // Occasional simulated goal scoring
-    const goalSimulation = setInterval(() => {
-      const luckyA = Math.random() > 0.85;
-      const luckyB = Math.random() > 0.9;
-
-      if (luckyA) {
-        setScoreA((s) => s + 1);
-        setChatMessages((prev) => [
-          ...prev,
-          {
-            id: Date.now(),
-            user: 'TurfBook Broadcast',
-            message: '🎉 GOOOAAALLL!!! Banani Falcons score again! What an unbelievable match!',
-            time: `${matchTime}:${matchSeconds}`,
-            isPremium: true,
-          },
-        ]);
-        toast('⚽ GOAL! Banani Falcons scored!', { icon: '🔥', duration: 4000 });
-      } else if (luckyB) {
-        setScoreB((s) => s + 1);
-        setChatMessages((prev) => [
-          ...prev,
-          {
-            id: Date.now(),
-            user: 'TurfBook Broadcast',
-            message: '🎉 GOOOAAALLL!!! Dhanmondi Tigers hit back! Equalizer in sight!',
-            time: `${matchTime}:${matchSeconds}`,
-            isPremium: true,
-          },
-        ]);
-        toast('⚽ GOAL! Dhanmondi Tigers scored!', { icon: '🔥', duration: 4000 });
-      }
-    }, 28000);
-
-    return () => {
-      clearInterval(timer);
-      clearInterval(goalSimulation);
-    };
-  }, [matchTime, matchSeconds, selectedMatch]);
+  const [scoreA, setScoreA] = useState(0);
+  const [scoreB, setScoreB] = useState(0);
 
   // --- GSAP Entrance Animation Setup ---
   useEffect(() => {
@@ -286,36 +217,12 @@ export default function LiveStreamPage() {
       id: Date.now(),
       user: 'You',
       message: newMessage.trim(),
-      time: `${matchTime}:${matchSeconds.toString().padStart(2, '0')}`,
-      isPremium: true,
+      time: selectedMatch.time || 'now',
+      isPremium: false,
     };
 
     setChatMessages((prev) => [...prev, msg]);
     setNewMessage('');
-
-    // Trigger simulated quick opponent mock replies in 1.5 seconds!
-    setTimeout(() => {
-      const mockReplies = [
-        'Defenders need to push higher!',
-        'Golang live stream quality is absolute gold ⚡',
-        'Who is playing Striker today? Dhanmondi Tigers are getting dominated.',
-        'Crazy atmosphere at Jaff Arena tonight!',
-      ];
-      const randomReply = mockReplies[Math.floor(Math.random() * mockReplies.length)];
-      const names = ['Aurnob', 'Niloy', 'Shuvo', 'Fahim'];
-      const randomName = names[Math.floor(Math.random() * names.length)];
-
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          user: randomName,
-          message: randomReply,
-          time: `${matchTime}:${matchSeconds.toString().padStart(2, '0')}`,
-          isPremium: false,
-        },
-      ]);
-    }, 1500);
   };
 
   // Copy streaming share link
@@ -440,12 +347,12 @@ export default function LiveStreamPage() {
                 {selectedMatch.status === 'LIVE' ? (
                   <div className="flex items-center gap-2 bg-rose-600 border border-rose-500 text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full text-white animate-pulse">
                     <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
-                    <span>LIVE BROADCAST</span>
+                    <span>Slot on now</span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 bg-[#0d1425]/80 backdrop-blur-md border border-slate-800 text-[9px] font-black uppercase tracking-widest px-3 py-1 rounded-full text-slate-400">
                     <Clock className="h-3 w-3 text-emerald-450" />
-                    <span>UPCOMING MATCH</span>
+                    <span>Today&apos;s slot</span>
                   </div>
                 )}
 
@@ -471,11 +378,7 @@ export default function LiveStreamPage() {
                         className="h-3 w-3 text-emerald-400 animate-spin"
                         style={{ animationDuration: '8s' }}
                       />
-                      <span>
-                        {selectedMatch.sport === 'Football'
-                          ? `${matchTime.toString().padStart(2, '0')}:${matchSeconds.toString().padStart(2, '0')}`
-                          : selectedMatch.time}
-                      </span>
+                      <span>{selectedMatch.time || '—'}</span>
                     </div>
                   </div>
                 )}
@@ -490,13 +393,9 @@ export default function LiveStreamPage() {
                   <div>
                     <h4 className="text-xs font-black text-white">{selectedMatch.title}</h4>
                     <p className="text-[10px] text-slate-400 font-semibold mt-1">
-                      Broadcast commences in Mirpur cluster tonight. Registered team squads have
-                      locked in.
+                      {selectedMatch.time || 'সময়'} · {selectedMatch.teamB} · {selectedMatch.arena}
                     </p>
                   </div>
-                  <button className="px-4 py-2 bg-[#050811] border border-slate-800 text-[9px] font-black uppercase tracking-wider text-emerald-400 rounded-xl">
-                    Notify Me When Live
-                  </button>
                 </div>
               )}
 
@@ -510,7 +409,7 @@ export default function LiveStreamPage() {
 
                   <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-slate-400 bg-[#050811]/80 backdrop-blur-md border border-slate-850 px-2.5 py-1.5 rounded-lg">
                     <Users className="h-3 w-3 text-emerald-400" />
-                    <span>{liveSpectators.toLocaleString()} Watching</span>
+                    <span>{selectedMatch.time || 'No slot selected'}</span>
                   </div>
                 </div>
 
@@ -558,13 +457,12 @@ export default function LiveStreamPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px] sm:text-xs text-slate-400 font-semibold leading-relaxed pt-1">
                 <div className="space-y-2">
                   <p>
-                    🔥 <strong>Golang Concurrency Engine:</strong> এই লাইভ ব্রডকাস্টিং সার্ভারটি
-                    গোলং এবং WebRTC প্রযুক্তি দ্বারা চালিত, যা লো-ল্যাটেন্সি রিয়েল-টাইম কন্টেন্ট
-                    সম্প্রচার নিশ্চিত করে।
+                    আজকের খোলা ও বুক করা স্লট এখানে দেখা যাচ্ছে। স্কোর বা ভিডিও স্ট্রিমের আলাদা
+                    সার্ভিস নেই।
                   </p>
                   <p>
-                    🏆 <strong>Dhaka Super League:</strong> টুর্নামেন্টে চ্যাম্পিয়ন দলের জন্য থাকছে
-                    আকর্ষণীয় প্রাইজমানি এবং টার্ফবুক প্লেয়ার অফ দ্য ম্যাচ অনার।
+                    {selectedMatch.title} · {selectedMatch.time || 'একটা স্লট বেছে নিন'} ·{' '}
+                    {selectedMatch.teamB}
                   </p>
                 </div>
 
@@ -575,16 +473,12 @@ export default function LiveStreamPage() {
                   </span>
                   <div className="space-y-2 font-mono text-[9px]">
                     <div className="flex justify-between text-emerald-400">
-                      <span>[24:10] Goal: Banani Falcons (3-2)</span>
-                      <span>Sadman Sakib (Assist)</span>
+                      <span>{selectedMatch.time || 'No slot'}</span>
+                      <span>{selectedMatch.teamB || '—'}</span>
                     </div>
                     <div className="flex justify-between text-slate-500">
-                      <span>[18:00] Corner: Dhanmondi Tigers</span>
-                      <span>Cleared by Defenders</span>
-                    </div>
-                    <div className="flex justify-between text-amber-500/90">
-                      <span>[12:30] Foul: Yellow Card</span>
-                      <span>Dhanmondi Tigers #10</span>
+                      <span>{selectedMatch.arena || 'Turf'}</span>
+                      <span>{selectedMatch.sport}</span>
                     </div>
                   </div>
                 </div>
@@ -605,7 +499,7 @@ export default function LiveStreamPage() {
                 </div>
 
                 <span className="text-[8px] font-black uppercase tracking-widest text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded animate-pulse">
-                  Golang Synced
+                  This screen only
                 </span>
               </div>
             </div>
@@ -666,11 +560,17 @@ export default function LiveStreamPage() {
         <section className="space-y-6">
           <div className="flex items-center gap-1.5 text-xs font-black text-white uppercase tracking-widest border-b border-slate-900/60 pb-3">
             <Gamepad2 className="h-4 w-4 text-emerald-400 animate-pulse" />
-            <span>Active Broadcast Channels In Dhaka</span>
+            <span>Today&apos;s slots</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {LIVE_BROADCASTS.map((broadcast) => {
+            {slotsQuery.isLoading && (
+              <p className="text-sm text-slate-400">আজকের স্লট লোড হচ্ছে।</p>
+            )}
+            {!slotsQuery.isLoading && broadcasts.length === 0 && (
+              <p className="text-sm text-slate-400">আজকের বাকি স্লট নেই।</p>
+            )}
+            {broadcasts.map((broadcast) => {
               const isSelected = selectedMatch.id === broadcast.id;
               return (
                 <div
@@ -711,12 +611,12 @@ export default function LiveStreamPage() {
                       {broadcast.status === 'LIVE' ? (
                         <>
                           <Users className="h-2.5 w-2.5 text-emerald-400" />
-                          <span>{broadcast.spectators.toLocaleString()} Watching</span>
+                          <span>{broadcast.time}</span>
                         </>
                       ) : (
                         <>
                           <Clock className="h-2.5 w-2.5 text-slate-650" />
-                          <span>Upcoming Stream</span>
+                          <span>{broadcast.teamB}</span>
                         </>
                       )}
                     </p>

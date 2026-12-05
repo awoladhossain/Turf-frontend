@@ -72,6 +72,7 @@ class TurfService {
       pricePerHour: number;
       openTime: string;
       closeTime: string;
+      slotDurationMinutes?: 30 | 60 | 90;
       images?: string[];
     }>
   ): Promise<Turf> {

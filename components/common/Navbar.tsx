@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { AnimatePresence, motion, Variants } from 'framer-motion';
 import {
   ChevronDown,
+  ClipboardList,
   Languages,
   LayoutDashboard,
   LogOut,
@@ -274,6 +275,14 @@ export default function Navbar() {
                             <span>{user.role === 'ADMIN' ? 'Admin Panel' : 'My Bookings'}</span>
                           </div>
                         </Link>
+                        {(user.role === 'OWNER' || user.role === 'ADMIN') && (
+                          <Link href="/owner" onClick={() => setDropdownOpen(false)}>
+                            <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-400 hover:text-white hover:bg-slate-900/60 transition-colors duration-300 font-bold">
+                              <ClipboardList className="h-4 w-4 text-emerald-400" />
+                              <span>Owner board</span>
+                            </div>
+                          </Link>
+                        )}
 
                         <Link href="/profile" onClick={() => setDropdownOpen(false)}>
                           <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-400 hover:text-white hover:bg-slate-900/60 transition-colors duration-300 font-bold">
@@ -403,6 +412,14 @@ export default function Navbar() {
                         <span>{user.role === 'ADMIN' ? 'Admin Panel' : 'My Bookings'}</span>
                       </div>
                     </Link>
+                    {(user.role === 'OWNER' || user.role === 'ADMIN') && (
+                      <Link href="/owner">
+                        <div className="h-11 w-full px-4 rounded-xl border border-white/10 bg-slate-900/40 flex items-center gap-2.5 text-sm text-slate-300 hover:text-white font-medium">
+                          <ClipboardList className="h-4 w-4 text-emerald-400" />
+                          <span>Owner board</span>
+                        </div>
+                      </Link>
+                    )}
 
                     <Link href="/profile">
                       <div className="h-11 w-full px-4 rounded-xl border border-white/10 bg-slate-900/40 flex items-center gap-2.5 text-sm text-slate-300 hover:text-white font-medium">

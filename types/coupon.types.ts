@@ -16,7 +16,7 @@ export interface Coupon {
   createdAt: string;
   updatedAt: string;
   _count?: {
-    usages: number;
+    couponUsages: number;
   };
 }
 

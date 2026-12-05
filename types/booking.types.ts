@@ -45,4 +45,8 @@ export interface CreateBookingDto {
   date: string;
   notes?: string;
   couponCode?: string;
+  paymentProvider?: string;
+  senderNumber?: string;
+  transactionId?: string;
+  advanceAmount?: number;
 }

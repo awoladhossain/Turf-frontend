@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import turfService from '@/services/turf.service';
 import toast from 'react-hot-toast';
 
 // Register ScrollTrigger safely
@@ -28,11 +30,14 @@ if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
 }
 
-// Media Item Type
+const FALLBACK_TURF_IMAGE =
+  'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&q=80&w=800';
+
 interface GalleryItem {
-  id: number;
+  id: string;
+  turfId: string;
   title: string;
-  category: 'CORPORATE' | 'LEAGUE' | 'CHAMPIONS' | 'SCENES';
+  category: 'FOOTBALL' | 'CRICKET' | 'BOTH';
   categoryLabel: string;
   image: string;
   date: string;
@@ -41,116 +46,14 @@ interface GalleryItem {
   description: string;
 }
 
-// Mock Gallery Data
-const GALLERY_ITEMS: GalleryItem[] = [
-  {
-    id: 1,
-    title: 'Dhaka Corporate Futsal Cup 2026',
-    category: 'CORPORATE',
-    categoryLabel: 'Corporate Cups',
-    image:
-      'https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&q=80&w=800',
-    date: 'May 15, 2026',
-    venue: "Chef's Table Courts",
-    playersCount: '32 Corporate Teams',
-    description:
-      'ঢাকার শীর্ষ ১৬টি টেক ও ফাইন্যান্স কোম্পানির অংশগ্রহণে অনুষ্ঠিত হয়ে গেল রোমাঞ্চকর কর্পোরেট টুর্নামেন্ট। ফাইনালে তুমুল প্রতিদ্বন্দ্বিতার পর ট্রফি ছিনিয়ে নেয় ড্যাফোডিল সলিউশন্স।',
-  },
-  {
-    id: 2,
-    title: 'Midnight Futsal Champion Celebration',
-    category: 'CHAMPIONS',
-    categoryLabel: 'Champions',
-    image:
-      'https://images.unsplash.com/photo-1529900748604-07564a03e7a6?auto=format&fit=crop&q=80&w=800',
-    date: 'May 22, 2026',
-    venue: 'Jaff Arena',
-    playersCount: 'Champions Moment',
-    description:
-      'লেট-নাইট মিডনাইট লিগের ট্রফি জয়ের পর চ্যাম্পিয়ন দলের আনন্দঘন মুহূর্ত। জ্যাফ অ্যারেনার গ্যালারি কাঁপানো করতালির মাধ্যমে টুর্নামেন্ট সম্পন্ন হয়।',
-  },
-  {
-    id: 3,
-    title: 'Banani Super League Match Action',
-    category: 'LEAGUE',
-    categoryLabel: 'Leagues',
-    image:
-      'https://images.unsplash.com/photo-1575361204480-aadea25e6e68?auto=format&fit=crop&q=80&w=800',
-    date: 'May 10, 2026',
-    venue: 'Banani FC Arena',
-    playersCount: '7v7 League Match',
-    description:
-      'উত্তেজনাপূর্ণ গ্রুপ পর্বের ম্যাচে দুর্দান্ত গোলস্কোরিং ড্রিবল অ্যাকশন। ফিফা স্ট্যান্ডার্ড কৃত্রিম ঘাসের উপর খেলোয়াড়দের গতির ঝড় তোলার চিত্র।',
-  },
-  {
-    id: 4,
-    title: 'Mirpur Youth Derby Championship',
-    category: 'LEAGUE',
-    categoryLabel: 'Leagues',
-    image:
-      'https://images.unsplash.com/photo-1459865264687-595d652de67e?auto=format&fit=crop&q=80&w=800',
-    date: 'April 28, 2026',
-    venue: 'Mirpur Turf City',
-    playersCount: '8 Local Clubs',
-    description:
-      'মিরপুর-১১ তে অনূর্ধ্ব-২১ ক্লাবের অংশগ্রহণে অনুষ্ঠিত ইয়ুথ ডার্বির চমৎকার ফুটবল মুহূর্ত। পুরো ঢাকা থেকে ১০০০-এর বেশি দর্শক মাঠে আসেন।',
-  },
-  {
-    id: 5,
-    title: 'Corporate Cricket Championship',
-    category: 'CORPORATE',
-    categoryLabel: 'Corporate Cups',
-    image:
-      'https://images.unsplash.com/photo-1531415074968-036ba1b575da?auto=format&fit=crop&q=80&w=800',
-    date: 'May 02, 2026',
-    venue: "Chef's Table Courts",
-    playersCount: '24 Teams',
-    description:
-      'টার্ফ পিচে সংক্ষিপ্ত সংস্করণের কর্পোরেট ক্রিকেট টুর্নামেন্টের ধুন্ধুমার চার-ছক্কার আসর। দর্শকদের উত্তেজনা ও টিমগুলোর ট্রফি লড়াইয়ের দারুণ মুহূর্ত।',
-  },
-  {
-    id: 6,
-    title: 'Behind The Scenes: Night Turf Setup',
-    category: 'SCENES',
-    categoryLabel: 'Behind the Scenes',
-    image:
-      'https://images.unsplash.com/photo-1517927033932-b3d18e61fb3a?auto=format&fit=crop&q=80&w=800',
-    date: 'Ongoing Events',
-    venue: 'All Arenas',
-    playersCount: 'Pitch Setup',
-    description:
-      'ম্যাচ শুরুর আগে ফ্লাডলাইটের সোনালী আলোয় ভেজা ঘাস এবং প্রস্তুত করা ফুটবল অ্যারেনা। প্লেয়ারদের সেরা অভিজ্ঞতা দিতে টার্ফবুকের অন-গ্রাউন্ড ক্রুদের আয়োজন।',
-  },
-];
-
-// Mock Upcoming Events
-const UPCOMING_EVENTS = [
-  {
-    id: 1,
-    title: 'Dhaka Futsal League Season 4',
-    venue: 'Jaff Arena',
-    date: 'June 12, 2026',
-    teamsRegistered: 8,
-    teamsTotal: 12,
-    prizePool: '৳৫০,০০০ BDT',
-    entryFee: '৳৫,০০০',
-  },
-  {
-    id: 2,
-    title: 'Corporate Cricket Cup 2026',
-    venue: "Chef's Table Courts",
-    date: 'June 25, 2026',
-    teamsRegistered: 14,
-    teamsTotal: 24,
-    prizePool: '৳১,০০,০০০ BDT',
-    entryFee: '৳৮,০০০',
-  },
-];
-
 export default function GalleryPage() {
-  const [activeCategory, setActiveCategory] = useState<
-    'ALL' | 'CORPORATE' | 'LEAGUE' | 'CHAMPIONS' | 'SCENES'
-  >('ALL');
+  const [activeCategory, setActiveCategory] = useState<'ALL' | 'FOOTBALL' | 'CRICKET' | 'BOTH'>(
+    'ALL'
+  );
+  const publicTurfs = useQuery({
+    queryKey: ['public-turfs'],
+    queryFn: () => turfService.getAllTurfs({ limit: 24 }),
+  });
   const [selectedItemIndex, setSelectedItemIndex] = useState<number | null>(null);
 
   // Refs for entrance triggers
@@ -200,7 +103,7 @@ export default function GalleryPage() {
             duration: 0.8,
             ease: 'power4.out',
           },
-          '-=0.4',
+          '-=0.4'
         );
       }
 
@@ -218,7 +121,7 @@ export default function GalleryPage() {
             duration: 0.7,
             ease: 'power3.out',
           },
-          '-=0.3',
+          '-=0.3'
         );
       }
 
@@ -250,17 +153,32 @@ export default function GalleryPage() {
               trigger: '.upcoming-events-section',
               start: 'top 80%',
             },
-          },
+          }
         );
       }
     }, pageContainerRef);
 
     return () => ctx.revert();
   }, []);
-;
-
   // Category filter
-  const filteredItems = GALLERY_ITEMS.filter((item) => {
+  const galleryItems: GalleryItem[] = (publicTurfs.data?.data ?? []).flatMap((turf) => {
+    const photos = turf.images?.length ? turf.images : [FALLBACK_TURF_IMAGE];
+    const category =
+      turf.sportType === 'CRICKET' || turf.sportType === 'BOTH' ? turf.sportType : 'FOOTBALL';
+    return photos.map((image, index) => ({
+      id: `${turf.id}-${index}`,
+      turfId: turf.id,
+      title: turf.name,
+      category,
+      categoryLabel: turf.sportType,
+      image: image.includes('images.unsplash.com') ? image : FALLBACK_TURF_IMAGE,
+      date: `${turf.openTime}–${turf.closeTime}`,
+      venue: `${turf.address}, ${turf.city}`,
+      playersCount: `৳${Number(turf.pricePerHour)} / slot`,
+      description: turf.description || `${turf.name} · ${turf.city}`,
+    }));
+  });
+  const filteredItems = galleryItems.filter((item) => {
     if (activeCategory === 'ALL') return true;
     return item.category === activeCategory;
   });
@@ -367,7 +285,7 @@ export default function GalleryPage() {
               >
                 {render3DLetters(
                   'Dhaka Sports Events',
-                  'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400',
+                  'text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-teal-400'
                 )}
               </span>
             </div>
@@ -395,7 +313,7 @@ export default function GalleryPage() {
 
             {/* Filter Pills */}
             <div className="flex flex-wrap gap-1.5 justify-center bg-[#0d1425]/30 border border-slate-900 p-1 rounded-xl">
-              {(['ALL', 'CORPORATE', 'LEAGUE', 'CHAMPIONS', 'SCENES'] as const).map((cat) => (
+              {(['ALL', 'FOOTBALL', 'CRICKET', 'BOTH'] as const).map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setActiveCategory(cat)}
@@ -405,15 +323,7 @@ export default function GalleryPage() {
                       : 'text-slate-500 hover:text-slate-350'
                   }`}
                 >
-                  {cat === 'ALL'
-                    ? 'All Moments'
-                    : cat === 'CORPORATE'
-                      ? 'Corporate'
-                      : cat === 'LEAGUE'
-                        ? 'Leagues'
-                        : cat === 'CHAMPIONS'
-                          ? 'Champions'
-                          : 'Behind Scenes'}
+                  {cat === 'ALL' ? 'All turfs' : cat}
                 </button>
               ))}
             </div>
@@ -436,7 +346,13 @@ export default function GalleryPage() {
                     {item.categoryLabel}
                   </span>
 
-                  <Image src={item.image} alt={item.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" />
+                  <Image
+                    src={item.image}
+                    alt={item.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                  />
 
                   {/* Interactive Quick View overlay */}
                   <div className="absolute inset-0 bg-[#050811]/70 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20 flex items-center justify-center">
@@ -495,7 +411,13 @@ export default function GalleryPage() {
 
                 {/* Left Part: Premium Media View */}
                 <div className="md:flex-1 relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-950 border border-slate-850">
-                  <Image src={activeItem.image} alt={activeItem.title} fill sizes="(max-width: 768px) 100vw, 80vw" className="w-full h-full object-cover" />
+                  <Image
+                    src={activeItem.image}
+                    alt={activeItem.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 80vw"
+                    className="w-full h-full object-cover"
+                  />
 
                   {/* Symmetrical Left/Right Slider Controls */}
                   <div className="absolute inset-x-3 top-1/2 -translate-y-1/2 flex justify-between pointer-events-none z-20">
@@ -599,87 +521,62 @@ export default function GalleryPage() {
               <span>Dhaka Tournaments Timeline</span>
             </div>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
-              Upcoming Leagues & Tournaments
+              Open turfs
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 leading-relaxed font-medium">
-              টার্ফবুক পার্টনার অ্যারেনাতে আয়োজিত হতে যাওয়া ঢাকা অঞ্চলের জনপ্রিয় টুর্নামেন্টগুলোতে
-              আপনার ফুটবল ক্লাব নিয়ে এখনই অনবোর্ড হন।
+              যে মাঠগুলো এখন বুক করা যায়, সেগুলো এখান থেকেই খুলুন।
             </p>
           </div>
 
           {/* Timeline registration cards grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {UPCOMING_EVENTS.map((evt) => {
-              const regPercentage = (evt.teamsRegistered / evt.teamsTotal) * 100;
-              return (
-                <div
-                  key={evt.id}
-                  className="event-reveal p-6 rounded-3xl bg-[#0d1425]/15 border border-slate-900 hover:border-slate-800 transition-all duration-300 flex flex-col justify-between space-y-6"
-                >
-                  <div className="space-y-4">
-                    <div className="flex justify-between items-start">
-                      <div className="space-y-1">
-                        <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded">
-                          Active Registration
-                        </span>
-                        <h4 className="text-sm font-black text-white truncate mt-1">{evt.title}</h4>
-                      </div>
-                      <Trophy className="h-5 w-5 text-emerald-400" />
+            {(publicTurfs.data?.data ?? []).map((turf) => (
+              <div
+                key={turf.id}
+                className="event-reveal p-6 rounded-3xl bg-[#0d1425]/15 border border-slate-900 hover:border-slate-800 transition-all duration-300 flex flex-col justify-between space-y-6"
+              >
+                <div className="space-y-4">
+                  <div className="flex justify-between items-start">
+                    <div className="space-y-1">
+                      <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded">
+                        {turf.sportType}
+                      </span>
+                      <h4 className="text-sm font-black text-white truncate mt-1">{turf.name}</h4>
                     </div>
-
-                    {/* Metadata metadata */}
-                    <div className="space-y-2 text-[10px] text-slate-400 font-semibold">
-                      <div className="flex items-center gap-1.5">
-                        <span>📍 Venue:</span>
-                        <span className="text-white font-bold">{evt.venue}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span>📅 Match Date:</span>
-                        <span className="text-white font-bold">{evt.date}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span>🏆 Prize Pool:</span>
-                        <span className="text-emerald-400 font-bold">{evt.prizePool}</span>
-                      </div>
+                    <Trophy className="h-5 w-5 text-emerald-400" />
+                  </div>
+                  <div className="space-y-2 text-[10px] text-slate-400 font-semibold">
+                    <div className="flex items-center gap-1.5">
+                      <span>Venue:</span>
+                      <span className="text-white font-bold">
+                        {turf.address}, {turf.city}
+                      </span>
                     </div>
-
-                    {/* Progress tracking indicator */}
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-[8px] font-black text-slate-500 uppercase tracking-widest">
-                        <span>Teams Registered</span>
-                        <span className="text-white font-mono">
-                          {evt.teamsRegistered} / {evt.teamsTotal} Slots
-                        </span>
-                      </div>
-                      <div className="h-2 bg-[#050811] rounded-full overflow-hidden border border-slate-850">
-                        <div
-                          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full"
-                          style={{ width: `${regPercentage}%` }}
-                        />
-                      </div>
+                    <div className="flex items-center gap-1.5">
+                      <span>Hours:</span>
+                      <span className="text-white font-bold">
+                        {turf.openTime}–{turf.closeTime}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span>Slot price:</span>
+                      <span className="text-emerald-400 font-bold">
+                        ৳{Number(turf.pricePerHour)}
+                      </span>
                     </div>
                   </div>
-
-                  {/* Register team cta */}
-                  <Magnetic range={15} actionStrength={0.2}>
-                    <button
-                      onClick={() => {
-                        toast.success(
-                          'Registration request sent! Our tournament operations team will contact you shortly.',
-                          {
-                            duration: 4000,
-                          },
-                        );
-                      }}
-                      className="w-full py-3 bg-[#050811] border border-slate-850 hover:border-emerald-500/30 hover:bg-emerald-500/5 text-slate-350 hover:text-white rounded-xl text-[9px] font-black uppercase tracking-wider transition-all duration-300 cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
-                    >
-                      <span>Register Football Team ({evt.entryFee})</span>
-                      <ArrowRight className="h-3 w-3 text-emerald-400" />
-                    </button>
-                  </Magnetic>
                 </div>
-              );
-            })}
+                <Magnetic range={15} actionStrength={0.2}>
+                  <Link
+                    href={`/turfs/${turf.id}`}
+                    className="w-full py-3 bg-[#050811] border border-slate-850 hover:border-emerald-500/30 hover:bg-emerald-500/5 text-slate-350 hover:text-white rounded-xl text-[9px] font-black uppercase tracking-wider transition-all duration-300 cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
+                  >
+                    <span>Book this turf</span>
+                    <ArrowRight className="h-3 w-3 text-emerald-400" />
+                  </Link>
+                </Magnetic>
+              </div>
+            ))}
           </div>
         </section>
       </div>

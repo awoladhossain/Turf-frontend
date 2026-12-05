@@ -35,8 +35,9 @@ export interface AdminUser {
   name: string;
   email: string;
   phone?: string;
-  role: 'USER' | 'ADMIN';
+  role: 'USER' | 'OWNER' | 'ADMIN';
   isVerified: boolean;
+  isActive: boolean;
   createdAt: string;
   _count?: {
     bookings: number;
@@ -45,22 +46,20 @@ export interface AdminUser {
 
 export interface PaginatedUsers {
   data: AdminUser[];
-  total: number;
-  pagination: {
+  meta: {
+    total: number;
     page: number;
     limit: number;
-    total: number;
     totalPages: number;
   };
 }
 
 export interface PaginatedBookings {
   data: Booking[];
-  total: number;
-  pagination: {
+  meta: {
+    total: number;
     page: number;
     limit: number;
-    total: number;
     totalPages: number;
   };
 }

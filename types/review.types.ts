@@ -1,9 +1,10 @@
 export interface Review {
   id: string;
   rating: number;
-  comment?: string;
+  comment?: string | null;
   createdAt: string;
-  user: {
+  userName?: string;
+  user?: {
     name: string;
   };
 }

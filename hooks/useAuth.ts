@@ -63,10 +63,12 @@ export function useAuth() {
         setCookie('turfbook_session_active', 'true');
       }
       toast.success('Successfully logged in! ⚽');
-      const redirectPath =
+      const requested =
         typeof window !== 'undefined'
-          ? new URLSearchParams(window.location.search).get('redirect') || '/'
-          : '/';
+          ? new URLSearchParams(window.location.search).get('redirect')
+          : null;
+      const redirectPath =
+        requested && requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
       router.push(redirectPath);
     },
     onError: (error: AxiosError<ApiError>) => {
