@@ -2,8 +2,19 @@ import axios, { InternalAxiosRequestConfig } from 'axios';
 import { store } from '../store';
 import { logout } from '../store/slices/authSlice';
 
+function apiBaseURL(): string | undefined {
+  const configured = process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_BASE_URL;
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      return '/api';
+    }
+  }
+  return configured;
+}
+
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_BASE_URL,
+  baseURL: apiBaseURL(),
   headers: { 'Content-Type': 'application/json' },
   timeout: 10000,
   withCredentials: true,
@@ -12,6 +23,7 @@ const api = axios.create({
 // request interceptor
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    config.baseURL = apiBaseURL();
     if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
       delete config.headers['Content-Type'];
     }
@@ -90,7 +102,7 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        await axios.post(`${api.defaults.baseURL}/auth/refresh`, {}, { withCredentials: true });
+        await axios.post(`${apiBaseURL()}/auth/refresh`, {}, { withCredentials: true });
 
         processQueue(null, null);
         isRefreshing = false;
