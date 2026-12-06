@@ -17,6 +17,12 @@ export function formatSlotTime(time: string): string {
   return `${hour12}:${minutes} ${period}`;
 }
 
+/** First real photo on a turf, including Cloudinary. Dummy example.com links are skipped. */
+export function turfPhoto(images: string[] | undefined, fallback: string): string {
+  const photo = images?.find((src) => src.startsWith('https://') && !src.includes('example.com'));
+  return photo || fallback;
+}
+
 export function formatSlotRange(start: string, end: string): string {
   return `${formatSlotTime(start)} – ${formatSlotTime(end)}`;
 }

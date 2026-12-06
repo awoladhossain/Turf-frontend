@@ -1,22 +1,19 @@
 import axios, { InternalAxiosRequestConfig } from 'axios';
 import { store } from '../store';
-import { logout, setTokens } from '../store/slices/authSlice';
+import { logout } from '../store/slices/authSlice';
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 10000,
+  withCredentials: true,
 });
 
 // request interceptor
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const state = store.getState();
-    const token = state.auth.accessToken;
-
-    // Only attach accessToken if it exists and wasn't explicitly set (e.g. during token refresh)
-    if (token && !config.headers.Authorization) {
-      config.headers.Authorization = `Bearer ${token}`;
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
     }
     return config;
   },
@@ -67,8 +64,14 @@ api.interceptors.response.use(
     const originalRequest = error.config;
 
     // Avoid infinite loop if the refresh endpoint itself fails
-    if (originalRequest.url?.includes('/auth/refresh')) {
-      store.dispatch(logout());
+    if (
+      originalRequest.url?.includes('/auth/refresh') ||
+      originalRequest.url?.includes('/auth/login') ||
+      originalRequest.url?.includes('/auth/register')
+    ) {
+      if (originalRequest.url?.includes('/auth/refresh')) {
+        store.dispatch(logout());
+      }
       return Promise.reject(error);
     }
 
@@ -77,10 +80,7 @@ api.interceptors.response.use(
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         })
-          .then((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            return api(originalRequest);
-          })
+          .then(() => api(originalRequest))
           .catch((err) => {
             return Promise.reject(err);
           });
@@ -89,34 +89,10 @@ api.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const state = store.getState();
-      const refreshToken = state.auth.refreshToken;
-
-      if (!refreshToken) {
-        store.dispatch(logout());
-        isRefreshing = false;
-        return Promise.reject(error);
-      }
-
       try {
-        const response = await axios.post<{
-          success: boolean;
-          data: { accessToken: string; refreshToken: string };
-        }>(`${api.defaults.baseURL}/auth/refresh`, { refreshToken });
+        await axios.post(`${api.defaults.baseURL}/auth/refresh`, {}, { withCredentials: true });
 
-        const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data.data;
-
-        store.dispatch(
-          setTokens({
-            accessToken: newAccessToken,
-            refreshToken: newRefreshToken,
-          })
-        );
-
-        api.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-        processQueue(null, newAccessToken);
+        processQueue(null, null);
         isRefreshing = false;
 
         return api(originalRequest);

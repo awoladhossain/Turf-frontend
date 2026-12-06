@@ -19,7 +19,7 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import turfService from '@/services/turf.service';
-import { formatSlotRange, formatSlotTime } from '@/lib/utils';
+import { formatSlotRange, formatSlotTime, turfPhoto } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 // Live Match Stream Type
@@ -97,8 +97,7 @@ export default function LiveStreamPage() {
     return (slotsQuery.data ?? []).map(({ turf, slot }) => {
       const start = minutes(slot.startTime);
       const live = now >= start && now < minutes(slot.endTime);
-      const photo =
-        turf.images?.find((src) => src.includes('images.unsplash.com')) || FALLBACK_TURF_IMAGE;
+      const photo = turfPhoto(turf.images, FALLBACK_TURF_IMAGE);
       return {
         id: slot.id,
         title: turf.name,

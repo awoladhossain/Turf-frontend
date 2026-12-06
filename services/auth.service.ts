@@ -34,8 +34,8 @@ class AuthService {
     return response.data;
   }
 
-  async logout(refreshToken: string): Promise<{ message: string }> {
-    const response = await api.post<{ message: string }>('/auth/logout', { refreshToken });
+  async logout(): Promise<{ message: string }> {
+    const response = await api.post<{ message: string }>('/auth/logout', {});
     return response.data;
   }
 

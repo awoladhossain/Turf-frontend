@@ -23,6 +23,7 @@ import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import turfService from '@/services/turf.service';
+import { turfPhoto } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 // Register ScrollTrigger safely
@@ -162,16 +163,19 @@ export default function GalleryPage() {
   }, []);
   // Category filter
   const galleryItems: GalleryItem[] = (publicTurfs.data?.data ?? []).flatMap((turf) => {
-    const photos = turf.images?.length ? turf.images : [FALLBACK_TURF_IMAGE];
+    const photos = (turf.images ?? []).filter(
+      (src) => src.startsWith('https://') && !src.includes('example.com')
+    );
+    const usable = photos.length ? photos : [FALLBACK_TURF_IMAGE];
     const category =
       turf.sportType === 'CRICKET' || turf.sportType === 'BOTH' ? turf.sportType : 'FOOTBALL';
-    return photos.map((image, index) => ({
+    return usable.map((image, index) => ({
       id: `${turf.id}-${index}`,
       turfId: turf.id,
       title: turf.name,
       category,
       categoryLabel: turf.sportType,
-      image: image.includes('images.unsplash.com') ? image : FALLBACK_TURF_IMAGE,
+      image: turfPhoto([image], FALLBACK_TURF_IMAGE),
       date: `${turf.openTime}–${turf.closeTime}`,
       venue: `${turf.address}, ${turf.city}`,
       playersCount: `৳${Number(turf.pricePerHour)} / slot`,

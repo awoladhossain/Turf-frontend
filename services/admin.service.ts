@@ -61,11 +61,7 @@ class AdminService {
     const response = await api.post<TurfImageUploadResponse>(
       `/admin/upload/turf/${turfId}/image`,
       formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      }
+      { timeout: 60000 }
     );
     return response.data;
   }

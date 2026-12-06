@@ -30,10 +30,38 @@ const createNoopStorage = () => {
   };
 };
 
-const storage =
-  typeof window !== 'undefined'
-    ? createWebStorage('local')
-    : createNoopStorage();
+function stripPersistedTokens(raw: string) {
+  try {
+    const root = JSON.parse(raw) as { auth?: string };
+    if (typeof root.auth !== 'string') return raw;
+    const auth = JSON.parse(root.auth) as {
+      accessToken?: string | null;
+      refreshToken?: string | null;
+    };
+    auth.accessToken = null;
+    auth.refreshToken = null;
+    root.auth = JSON.stringify(auth);
+    return JSON.stringify(root);
+  } catch {
+    return raw;
+  }
+}
+
+const webStorage = typeof window !== 'undefined' ? createWebStorage('local') : createNoopStorage();
+
+const storage = {
+  getItem(key: string) {
+    return Promise.resolve(webStorage.getItem(key)).then((value) =>
+      typeof value === 'string' ? stripPersistedTokens(value) : value
+    );
+  },
+  setItem(key: string, value: string) {
+    return webStorage.setItem(key, stripPersistedTokens(value));
+  },
+  removeItem(key: string) {
+    return webStorage.removeItem(key);
+  },
+};
 
 const persistConfig = {
   key: 'turfbook',
@@ -55,14 +83,7 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        ignoredActions: [
-          FLUSH,
-          REHYDRATE,
-          PAUSE,
-          PERSIST,
-          PURGE,
-          REGISTER,
-        ],
+        ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
       },
     }),
 });
@@ -71,4 +92,3 @@ export const persistor = persistStore(store);
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
-

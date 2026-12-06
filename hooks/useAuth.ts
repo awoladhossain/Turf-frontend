@@ -17,9 +17,7 @@ export function useAuth() {
   const router = useRouter();
 
   // 1. Redux from Auth State
-  const { user, isAuthenticated, accessToken, refreshToken } = useAppSelector(
-    (state) => state.auth
-  );
+  const { user, isAuthenticated } = useAppSelector((state) => state.auth);
 
   // 2. TanStack Query: GET ME (Auto-sync fresh profile details on mount/refresh)
   const {
@@ -30,7 +28,7 @@ export function useAuth() {
   } = useQuery({
     queryKey: ['auth-me'],
     queryFn: () => authService.getMe(),
-    enabled: !!accessToken && isAuthenticated,
+    enabled: isAuthenticated,
     retry: false,
   });
 
@@ -55,7 +53,7 @@ export function useAuth() {
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginDto) => authService.login(credentials),
     onSuccess: (data) => {
-      dispatch(setCredentials(data));
+      dispatch(setCredentials({ user: data.user }));
       const isRemembered = localStorage.getItem('turfbook_remember_session') === 'true';
       if (isRemembered) {
         setCookie('turfbook_session_active', 'true', 30);
@@ -68,7 +66,13 @@ export function useAuth() {
           ? new URLSearchParams(window.location.search).get('redirect')
           : null;
       const redirectPath =
-        requested && requested.startsWith('/') && !requested.startsWith('//') ? requested : '/';
+        requested &&
+        requested.startsWith('/') &&
+        !requested.startsWith('//') &&
+        !requested.includes('\\') &&
+        !requested.includes(':')
+          ? requested
+          : '/';
       router.push(redirectPath);
     },
     onError: (error: AxiosError<ApiError>) => {
@@ -81,7 +85,7 @@ export function useAuth() {
   const registerMutation = useMutation({
     mutationFn: (userData: RegisterDto) => authService.register(userData),
     onSuccess: (data) => {
-      dispatch(setCredentials(data));
+      dispatch(setCredentials({ user: data.user }));
       setCookie('turfbook_session_active', 'true', 30);
       toast.success('Account created successfully! 🏆');
       router.push('/');
@@ -117,18 +121,12 @@ export function useAuth() {
       router.push('/login');
     };
 
-    if (refreshToken) {
-      authService
-        .logout(refreshToken)
-        .catch((err) => {
-          console.error('Failed to revoke token on backend:', err);
-        })
-        .finally(() => {
-          performLocalLogout();
-        });
-    } else {
-      performLocalLogout();
-    }
+    authService
+      .logout()
+      .catch(() => undefined)
+      .finally(() => {
+        performLocalLogout();
+      });
   };
 
   // 7. LOGOUT ALL Devices Action
@@ -188,7 +186,6 @@ export function useAuth() {
     // Auth States
     user,
     isAuthenticated,
-    accessToken,
     isFetchingMe,
     refetchMe,
 

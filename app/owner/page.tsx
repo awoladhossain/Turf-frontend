@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/hooks/useAuth';
 import { getErrorMessage } from '@/services/api';
+import adminService from '@/services/admin.service';
 import ownerService, { OwnerBooking, OwnedTurf } from '@/services/owner.service';
 import turfService from '@/services/turf.service';
 import { formatSlotRange, formatSlotTime } from '@/lib/utils';
@@ -337,6 +338,37 @@ export default function OwnerPage() {
       setEmployeeName('');
       setEmployeePhone('');
       queryClient.invalidateQueries({ queryKey: ['owner-employees', turfId] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const uploadPhoto = useMutation({
+    mutationFn: (file: File) => adminService.uploadTurfImage(turfId, file),
+    onSuccess: (result) => {
+      setTurfImages((current) =>
+        current.includes(result.imageUrl) ? current : [...current, result.imageUrl]
+      );
+      toast.success('Photo uploaded');
+      queryClient.invalidateQueries({ queryKey: ['owner-turf', turfId] });
+      queryClient.invalidateQueries({ queryKey: ['public-turfs'] });
+    },
+    onError: (error) => toast.error(getErrorMessage(error)),
+  });
+
+  const removePhoto = useMutation({
+    mutationFn: async (url: string) => {
+      try {
+        await adminService.deleteTurfImage(turfId, url);
+      } catch (error) {
+        if (!getErrorMessage(error).toLowerCase().includes('not found')) throw error;
+      }
+      return url;
+    },
+    onSuccess: (url) => {
+      setTurfImages((current) => current.filter((item) => item !== url));
+      toast.success('Photo removed');
+      queryClient.invalidateQueries({ queryKey: ['owner-turf', turfId] });
+      queryClient.invalidateQueries({ queryKey: ['public-turfs'] });
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });
@@ -1421,14 +1453,32 @@ export default function OwnerPage() {
             <div className="space-y-3 rounded-2xl border border-slate-800 p-4">
               <h2 className="font-black">Photos</h2>
               <p className="text-xs text-slate-500">
-                Paste an image link. File upload needs Cloudinary, which is empty in this demo.
+                JPEG, PNG, or WEBP. Up to 5MB. The file is saved as soon as you choose it.
               </p>
+              <label className="flex h-10 cursor-pointer items-center justify-center rounded-lg bg-emerald-500 px-3 text-xs font-black uppercase text-slate-950">
+                {uploadPhoto.isPending ? 'Uploading' : 'Upload photo'}
+                <input
+                  className="sr-only"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={!turfId || uploadPhoto.isPending}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    uploadPhoto.mutate(file);
+                  }}
+                />
+              </label>
               <form
                 className="flex gap-2"
                 onSubmit={(event) => {
                   event.preventDefault();
                   const next = imageUrl.trim();
-                  if (!next) return;
+                  if (!next.startsWith('https://') || next.includes('\\')) {
+                    toast.error('Use an https image link');
+                    return;
+                  }
                   setTurfImages((current) => [...current, next]);
                   setImageUrl('');
                 }}
@@ -1447,19 +1497,23 @@ export default function OwnerPage() {
                 <div key={url} className="flex items-center justify-between gap-3">
                   {/* Owner-supplied links are outside the Next image allow-list. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt="" className="h-16 w-24 rounded-lg object-cover" />
+                  <img
+                    src={url.startsWith('https://') ? url : ''}
+                    alt=""
+                    className="h-16 w-24 rounded-lg object-cover"
+                  />
                   <button
                     className="text-xs font-black text-rose-300"
-                    onClick={() =>
-                      setTurfImages((current) => current.filter((item) => item !== url))
-                    }
+                    disabled={removePhoto.isPending}
+                    onClick={() => removePhoto.mutate(url)}
                   >
                     Remove
                   </button>
                 </div>
               ))}
               <p className="text-xs text-slate-500">
-                Removing a photo here takes effect when you save the turf.
+                A pasted link is stored when you save the turf. An uploaded file is stored
+                immediately.
               </p>
             </div>
           </section>

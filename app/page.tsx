@@ -36,6 +36,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Magnetic from '@/components/ui/Magnetic';
 import Image from 'next/image';
 import { useSpotlight } from '@/hooks/useSpotlight';
+import { turfPhoto } from '@/lib/utils';
 
 // Register ScrollTrigger safely
 if (typeof window !== 'undefined') {
@@ -409,7 +410,7 @@ export default function Home() {
     id: turf.id,
     name: turf.name,
     location: `${turf.address}, ${turf.city}`,
-    image: turf.images?.find((src) => src.includes('images.unsplash.com')) || FALLBACK_TURF_IMAGE,
+    image: turfPhoto(turf.images, FALLBACK_TURF_IMAGE),
     rating: `${turf.openTime}–${turf.closeTime}`,
     price: `৳${Number(turf.pricePerHour)}`,
     sports: sportLabels(turf.sportType),
