@@ -181,14 +181,13 @@ export default function TurfDetailPage() {
       transactionId?: string;
       advanceAmount?: number;
     }) => bookingService.createBooking(dto),
-    onSuccess: (data, variables) => {
-      if (variables.transactionId) {
-        toast.success('Slot reserved. The turf will confirm your payment.');
-        router.push('/dashboard');
-        return;
-      }
-      toast.success('Successfully reserved slot! Proceeding to Payment... ⚽💳');
-      router.push(`/checkout/${data.id}`);
+    onSuccess: (_data, variables) => {
+      toast.success(
+        variables.paymentProvider === 'CASH'
+          ? 'Slot booked. Pay cash when you arrive at the turf.'
+          : 'Slot reserved. The turf will confirm your payment.'
+      );
+      router.push('/dashboard');
     },
     onError: (error: AxiosError<ApiError>) => {
       const message = error?.response?.data?.message || 'Failed to reserve booking. Try again!';
@@ -223,10 +222,12 @@ export default function TurfDetailPage() {
   });
 
   const paymentFields = () => {
-    const hasPayment = Boolean(senderNumber.trim() || trxId.trim() || advance.trim());
+    if (payProvider === 'CASH') {
+      return { paymentProvider: 'CASH' as const };
+    }
     const advanceAmount = advance.trim() ? Number(advance) : undefined;
     return {
-      paymentProvider: hasPayment ? payProvider : undefined,
+      paymentProvider: payProvider,
       senderNumber: senderNumber.trim() || undefined,
       transactionId: trxId.trim() || undefined,
       advanceAmount: Number.isFinite(advanceAmount) ? advanceAmount : undefined,
@@ -240,6 +241,10 @@ export default function TurfDetailPage() {
     }
     if (advance.trim() && Number(advance) < 0) {
       toast.error('Advance cannot be negative.');
+      return;
+    }
+    if (payProvider !== 'CASH' && !trxId.trim()) {
+      toast.error('Add the TrxID from the payment you sent.');
       return;
     }
     if (!isAuthenticated) {
@@ -792,38 +797,41 @@ export default function TurfDetailPage() {
                 </div>
               )}
 
-              {paymentNumbers.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">
-                    Send the slot price here
-                  </p>
-                  {paymentNumbers.map((method) => (
-                    <div key={method.id} className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-black text-white">{method.provider}</p>
-                        <p className="text-sm font-black text-emerald-300">
-                          {method.accountNumber}
-                        </p>
-                        {method.instruction && (
-                          <p className="text-[11px] text-slate-400">{method.instruction}</p>
-                        )}
-                      </div>
-                      {method.qrCodeUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={method.qrCodeUrl}
-                          alt={`${method.provider} QR`}
-                          className="h-16 w-16 rounded-md bg-white object-contain"
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+              {payProvider !== 'CASH' &&
+                paymentNumbers.some((method) => method.provider === payProvider) && (
+                  <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-slate-500">
+                      Send the slot price here
+                    </p>
+                    {paymentNumbers
+                      .filter((method) => method.provider === payProvider)
+                      .map((method) => (
+                        <div key={method.id} className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-black text-white">{method.provider}</p>
+                            <p className="text-sm font-black text-emerald-300">
+                              {method.accountNumber}
+                            </p>
+                            {method.instruction && (
+                              <p className="text-[11px] text-slate-400">{method.instruction}</p>
+                            )}
+                          </div>
+                          {method.qrCodeUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={method.qrCodeUrl}
+                              alt={`${method.provider} QR`}
+                              className="h-16 w-16 rounded-md bg-white object-contain"
+                            />
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                )}
 
               <div className="space-y-2 pt-1">
                 <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest block">
-                  Payment you already sent
+                  {payProvider === 'CASH' ? 'Pay cash at the turf' : 'Payment you already sent'}
                 </label>
                 <select
                   value={payProvider}
@@ -834,26 +842,30 @@ export default function TurfDetailPage() {
                     <option key={item}>{item}</option>
                   ))}
                 </select>
-                <input
-                  value={senderNumber}
-                  onChange={(e) => setSenderNumber(e.target.value)}
-                  placeholder="Number you sent from"
-                  className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
-                />
-                <input
-                  value={trxId}
-                  onChange={(e) => setTrxId(e.target.value)}
-                  placeholder="TrxID"
-                  className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
-                />
-                <input
-                  value={advance}
-                  onChange={(e) => setAdvance(e.target.value)}
-                  type="number"
-                  min={0}
-                  placeholder="Advance amount, optional"
-                  className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
-                />
+                {payProvider !== 'CASH' && (
+                  <>
+                    <input
+                      value={senderNumber}
+                      onChange={(e) => setSenderNumber(e.target.value)}
+                      placeholder="Number you sent from"
+                      className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                    />
+                    <input
+                      value={trxId}
+                      onChange={(e) => setTrxId(e.target.value)}
+                      placeholder="TrxID"
+                      className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                    />
+                    <input
+                      value={advance}
+                      onChange={(e) => setAdvance(e.target.value)}
+                      type="number"
+                      min={0}
+                      placeholder="Advance amount, optional"
+                      className="w-full h-9 px-3 rounded-lg border border-slate-850 bg-slate-950/40 outline-none text-xs font-semibold text-white"
+                    />
+                  </>
+                )}
               </div>
 
               {!isAuthenticated && (
@@ -936,9 +948,11 @@ export default function TurfDetailPage() {
                     <span>
                       {bookingMutation.isPending || requestMutation.isPending
                         ? 'Processing...'
-                        : isAuthenticated
-                          ? 'Proceed to Book'
-                          : 'Request this slot'}
+                        : payProvider === 'CASH'
+                          ? 'Book and pay cash'
+                          : isAuthenticated
+                            ? 'Proceed to Book'
+                            : 'Request this slot'}
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </Button>
