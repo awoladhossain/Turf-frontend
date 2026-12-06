@@ -673,9 +673,7 @@ export default function EditTurfPage() {
                 {uploadImageMutation.isPending ? (
                   <>
                     <Loader2 className="h-8 w-8 text-amber-500 animate-spin mb-2" />
-                    <span className="text-xs font-bold text-amber-400">
-                      Uploading file to Cloudinary...
-                    </span>
+                    <span className="text-xs font-bold text-amber-400">Uploading photo...</span>
                   </>
                 ) : (
                   <>
@@ -735,7 +733,7 @@ export default function EditTurfPage() {
           }
         }}
         title="Delete Showcase Image"
-        description="Are you sure you want to delete this showcase image from Cloudinary? This action cannot be undone."
+        description="Are you sure you want to delete this photo? This cannot be undone."
         confirmText="Delete"
         cancelText="Cancel"
         variant="danger"

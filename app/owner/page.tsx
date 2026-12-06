@@ -602,7 +602,7 @@ export default function OwnerPage() {
             >
               <h2 className="font-black">Custom slot</h2>
               <p className="text-xs text-slate-500">
-                Uses the date selected on the walk-in form. Times stay 24-hour for the API.
+                Uses the date selected on the walk-in form. Enter times in 24-hour format.
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <input

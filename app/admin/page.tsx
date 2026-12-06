@@ -638,7 +638,7 @@ export default function AdminDashboardPage() {
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
               <Loader2 className="h-8 w-8 text-emerald-450 animate-spin" />
               <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-                Synchronizing with cluster telemetry...
+                Loading dashboard...
               </p>
             </div>
           ) : (
@@ -1329,7 +1329,7 @@ export default function AdminDashboardPage() {
                     <div className="flex flex-col items-center justify-center py-20 gap-3">
                       <Loader2 className="h-6 w-6 text-emerald-400 animate-spin" />
                       <span className="text-[9px] font-black uppercase tracking-wider text-slate-500">
-                        Analyzing turf telemetry data...
+                        Loading turf numbers...
                       </span>
                     </div>
                   ) : !turfAnalytics ? (

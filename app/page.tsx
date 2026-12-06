@@ -20,8 +20,6 @@ import {
   Star,
   Flame,
   MessageSquare,
-  CheckCircle2,
-  Activity,
   Award,
   HelpCircle,
   TrendingUp,
@@ -144,7 +142,7 @@ const FAQ_ITEMS = [
   {
     question: 'ইনস্ট্যান্ট স্লট লকিং কিভাবে কাজ করে?',
     answer:
-      'যখন আপনি একটি স্লট বুকিং করার প্রসেস শুরু করেন, আমাদের সিকিউর লকিং অ্যালগরিদম ঠিক সেই মিলিসেকেন্ডেই স্লটটি অন্য সকলের জন্য ৫ মিনিটের জন্য ব্লক বা লক করে দেয়। এই সময়ের মধ্যে আপনি নিশ্চিন্তে পেমেন্ট সম্পূর্ণ করতে পারবেন, ফলে কোনো ডাবল-বুকিং হওয়ার সম্ভাবনা নেই।',
+      'স্লট বুক করতে গেলে সেই সময়টা কিছুক্ষণের জন্য আপনার জন্য আটকে থাকে। এই সময়ের মধ্যে পেমেন্ট করলে বুকিং কনফার্ম হয়, তাই একই স্লট দুইজন নিতে পারে না।',
   },
   {
     question: 'পেমেন্ট মেথডগুলো কি কি?',
@@ -171,12 +169,6 @@ export default function Home() {
     queryKey: ['public-turfs'],
     queryFn: () => turfService.getAllTurfs({ limit: 12 }),
   });
-
-  // Interactive Lock Simulator State
-  const [lockState, setLockState] = useState<'IDLE' | 'LOCKING' | 'LOCKED'>('IDLE');
-  const [lockTimeRemaining, setLockTimeRemaining] = useState(300); // 5 minutes in seconds
-  const [lockTimerActive, setLockTimerActive] = useState(false);
-  const lockIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Interactive Lobby State
   const [lobbyTeams, setLobbyTeams] = useState(INITIAL_LOBBY_TEAMS);
@@ -209,50 +201,6 @@ export default function Home() {
 
     return () => clearInterval(reservationsInterval);
   }, []);
-
-  // --- Interactive Lock Simulator Countdown Logic ---
-  useEffect(() => {
-    if (lockTimerActive && lockTimeRemaining > 0) {
-      lockIntervalRef.current = setInterval(() => {
-        setLockTimeRemaining((prev) => {
-          if (prev <= 1) {
-            setLockTimerActive(false);
-            setLockState('IDLE');
-            return 300;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      if (lockIntervalRef.current) clearInterval(lockIntervalRef.current);
-    }
-
-    return () => {
-      if (lockIntervalRef.current) clearInterval(lockIntervalRef.current);
-    };
-  }, [lockTimerActive, lockTimeRemaining]);
-
-  const handleLockSimulation = () => {
-    if (lockState === 'LOCKED') {
-      setLockState('IDLE');
-      setLockTimerActive(false);
-      setLockTimeRemaining(300);
-      return;
-    }
-
-    setLockState('LOCKING');
-    setTimeout(() => {
-      setLockState('LOCKED');
-      setLockTimeRemaining(300);
-      setLockTimerActive(true);
-    }, 1000);
-  };
-
-  const formatLockTime = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remainingSecs = secs % 60;
-    return `${mins.toString().padStart(2, '0')}:${remainingSecs.toString().padStart(2, '0')}`;
-  };
 
   const handleJoinLobby = (id: number) => {
     if (joinedLobbies.includes(id)) {
@@ -360,7 +308,6 @@ export default function Home() {
 
       const sectionsToReveal = [
         '.how-it-works-section',
-        '.concurrency-section',
         '.arenas-section',
         '.neighborhoods-section',
         '.lobby-section',
@@ -985,166 +932,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ================= REAL-TIME SLOT LOCKING EXPLANATION & SANDBOX ================= */}
-        <section className="concurrency-section space-y-12">
-          <div className="text-center space-y-2 max-w-2xl mx-auto scroll-reveal">
-            <div className="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-450 text-[10px] font-black uppercase tracking-widest px-4 py-1.5 rounded-full">
-              <Activity className="h-3.5 w-3.5 text-emerald-450 animate-pulse" />
-              <span>Real-Time Engine</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-              ইনস্ট্যান্ট স্লট লকিং সিস্টেম
-            </h2>
-            <p className="text-sm text-slate-400 leading-relaxed font-medium">
-              আমাদের প্ল্যাটফর্মে কোনো ডাবল বুকিং হওয়ার সুযোগ নেই। আপনি যখন একটি স্লট সিলেক্ট করেন,
-              আমাদের রিয়েল-টাইম ইঞ্জিন স্লটটিকে সাথে সাথেই ব্লক করে দেয়।
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            {/* Left Box: System Process */}
-            <div className="lg:col-span-7 p-8 rounded-3xl bg-[#0d1425]/15 border border-slate-900 flex flex-col justify-between space-y-6 scroll-reveal relative overflow-hidden">
-              <div className="absolute right-0 top-0 w-60 h-60 bg-emerald-500/5 blur-[90px] rounded-full pointer-events-none" />
-
-              <div className="space-y-4">
-                <h3 className="text-xl font-bold tracking-tight text-white">
-                  হাউ ইট ওয়ার্কস: ডাবল বুকিং প্রতিরোধ
-                </h3>
-                <p className="text-xs text-slate-400 font-semibold leading-relaxed">
-                  অনেকেই একই সময়ে একই টার্ফ বুক করার চেষ্টা করলে সাধারণত ডাবল বুকিং-এর ঘটনা ঘটে।
-                  TurfBook এই সমস্যার সমাধানে ব্যবহার করে ডিরেক্ট ডেটাবেস রো-লকিং মেকানিজম।
-                </p>
-
-                <div className="space-y-3 pt-2">
-                  {[
-                    {
-                      title: '১. স্লট লক শুরু',
-                      text: 'আপনি যখন স্লট নির্বাচন করবেন, আপনার জন্য ৫ মিনিটের একটি লক শুরু হবে।',
-                    },
-                    {
-                      title: '২. সার্ভার লক',
-                      text: 'এই সময়ের জন্য ওই মাঠের ডেটাবেস রোটি অন্য সকল ইউজারের বুকিং চেষ্টা ব্লক করে দিবে।',
-                    },
-                    {
-                      title: '৩. পেমেন্ট ও কনফার্ম',
-                      text: '৫ মিনিটের ভেতর পেমেন্ট সম্পন্ন করলেই বুকিং কনফার্ম, না করলে লক রিলিজ হয়ে যাবে।',
-                    },
-                  ].map((step, sIdx) => (
-                    <div key={sIdx} className="flex gap-3">
-                      <div className="h-5 w-5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-455 flex items-center justify-center text-[10px] font-black font-mono flex-shrink-0 mt-0.5">
-                        {sIdx + 1}
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-white">{step.title}</h4>
-                        <p className="text-[11px] text-slate-500 font-semibold mt-0.5 leading-relaxed">
-                          {step.text}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-900/60 text-center">
-                <div className="space-y-1 p-3.5 bg-[#050811]/60 border border-slate-900 rounded-2xl">
-                  <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">
-                    Lock Latency
-                  </span>
-                  <div className="text-base font-black text-emerald-450 font-mono">1.2ms</div>
-                </div>
-                <div className="space-y-1 p-3.5 bg-[#050811]/60 border border-slate-900 rounded-2xl">
-                  <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">
-                    Accuracy
-                  </span>
-                  <div className="text-base font-black text-white font-mono">100%</div>
-                </div>
-                <div className="space-y-1 p-3.5 bg-[#050811]/60 border border-slate-900 rounded-2xl">
-                  <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">
-                    Efficiency
-                  </span>
-                  <div className="text-base font-black text-emerald-450 font-mono">100% Thread</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Box: Interactive Sandbox Simulator */}
-            <div className="lg:col-span-5 p-8 rounded-3xl bg-gradient-to-b from-[#111a2d]/10 to-[#080d1a]/10 border border-emerald-500/20 shadow-xl flex flex-col justify-between space-y-6 scroll-reveal relative overflow-hidden">
-              <div className="absolute inset-[1px] bg-gradient-to-tr from-emerald-500/5 via-transparent to-transparent rounded-[22px] pointer-events-none" />
-
-              <div className="flex justify-between items-start">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                    Sandbox Playground
-                  </span>
-                  <h3 className="text-lg font-bold text-white">লকিং স্যান্ডবক্স টেস্ট করুন</h3>
-                </div>
-                <div className="p-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-lg">
-                  <Zap className="h-4 w-4" />
-                </div>
-              </div>
-
-              {/* Interactive Sandbox Canvas */}
-              <div className="bg-[#050811]/80 border border-slate-900 rounded-2xl p-6 flex flex-col items-center justify-center text-center space-y-4 min-h-[180px] relative">
-                {lockState === 'IDLE' && (
-                  <div className="space-y-3">
-                    <div className="p-3.5 bg-[#0d1425] border border-slate-900 rounded-full w-fit mx-auto text-slate-400">
-                      <Clock className="h-6 w-6 text-slate-500" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-white">স্লট লকিং টেস্ট করুন</p>
-                      <p className="text-[10px] text-slate-500 mt-1 max-w-[260px] mx-auto font-medium">
-                        বাটনে ক্লিক করে লাইভ স্লট লকিং ও কাউন্টডাউন টাইমার পরীক্ষা করুন।
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {lockState === 'LOCKING' && (
-                  <div className="space-y-3">
-                    <div className="h-9 w-9 rounded-full border-2 border-emerald-500/20 border-t-emerald-455 animate-spin mx-auto" />
-                    <div>
-                      <p className="text-xs font-bold text-emerald-400">Acquiring Core Mutex...</p>
-                      <p className="text-[9px] text-slate-500 font-mono mt-1">
-                        Checking slot availability...
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {lockState === 'LOCKED' && (
-                  <div className="space-y-3 w-full">
-                    <div className="flex items-center justify-center gap-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full w-fit mx-auto animate-pulse">
-                      <CheckCircle2 className="h-3 w-3" />
-                      <span>Slot Securely Locked</span>
-                    </div>
-
-                    <div className="text-4xl font-mono font-black tracking-tight text-white">
-                      {formatLockTime(lockTimeRemaining)}
-                    </div>
-
-                    <div className="text-[10px] text-slate-400 font-semibold max-w-[280px] mx-auto bg-[#050811] p-3 rounded-xl border border-slate-900">
-                      🔒{' '}
-                      <span className="font-mono text-emerald-450 font-bold">TBOOK-LOCK-8395X</span>{' '}
-                      ইজ একটিভ। এই মাঠের স্লটটি এখন সবার জন্য ব্লকড রয়েছে।
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <button
-                onClick={handleLockSimulation}
-                className={`w-full py-4 rounded-xl font-black text-xs uppercase tracking-wider transition-all duration-300 active:scale-97 cursor-pointer border ${
-                  lockState === 'LOCKED'
-                    ? 'bg-rose-500/10 border-rose-500/30 text-rose-450 hover:bg-rose-500/20'
-                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-450 hover:bg-emerald-500/20'
-                }`}
-              >
-                {lockState === 'LOCKED' ? 'Release Locked Slot' : 'Test Lock Concurrency'}
-              </button>
-            </div>
-          </div>
-        </section>
-
         {/* ================= INTERACTIVE MATCH LOBBY ================= */}
         <section className="lobby-section space-y-12">
           <div className="text-center space-y-2 max-w-2xl mx-auto scroll-reveal">
@@ -1283,7 +1070,7 @@ export default function Home() {
                 icon: <Zap className="h-5 w-5 text-emerald-455" />,
                 title: '০% ডাবল বুকিং',
                 label: 'Double-Booking Rate',
-                desc: 'অটো স্লট লকিং প্রযুক্তির কারণে',
+                desc: 'এক স্লট এক দলই নিতে পারে',
               },
             ].map((stat, i) => (
               <div

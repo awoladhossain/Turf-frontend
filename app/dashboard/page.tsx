@@ -503,7 +503,7 @@ export default function DashboardPage() {
               </span>
               <span className="flex items-center gap-1.5 text-[8.5px] font-black uppercase text-slate-400 bg-slate-950/80 px-2.5 py-1 rounded-full border border-slate-900">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Node connected
+                Online
               </span>
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white mt-1">
@@ -511,7 +511,7 @@ export default function DashboardPage() {
             </h1>
             <p className="text-xs text-slate-400 max-w-xl">
               {isAdmin
-                ? 'Central panel for monitoring scheduling operations, revenue insights, registration metrics, and cluster node telemetry.'
+                ? 'Bookings, revenue, and new signups — all in one place.'
                 : 'Instantly view your reserved time-slots, gaming expenses summary, and lock in new matches.'}
             </p>
           </div>
@@ -602,7 +602,7 @@ export default function DashboardPage() {
               <div className="space-y-3.5">
                 <div className="flex justify-between items-center">
                   <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">
-                    Nodes Telemetry
+                    System status
                   </p>
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-ping" />
                 </div>
@@ -614,7 +614,7 @@ export default function DashboardPage() {
                     />
                     <div className="leading-none min-w-0">
                       <span className="text-[7px] font-black text-slate-500 uppercase block truncate">
-                        Database
+                        Data
                       </span>
                       <span className="text-[8px] font-bold text-white uppercase">
                         {dbUp ? 'ONLINE' : 'OFFLINE'}
@@ -628,7 +628,7 @@ export default function DashboardPage() {
                     />
                     <div className="leading-none min-w-0">
                       <span className="text-[7px] font-black text-slate-500 uppercase block truncate">
-                        Redis
+                        Live
                       </span>
                       <span className="text-[8px] font-bold text-white uppercase">
                         {redisUp ? 'ACTIVE' : 'OFFLINE'}
@@ -642,7 +642,7 @@ export default function DashboardPage() {
                     />
                     <div className="leading-none min-w-0">
                       <span className="text-[7px] font-black text-slate-500 uppercase block truncate">
-                        Bull Queue
+                        Tasks
                       </span>
                       <span className="text-[8px] font-bold text-white uppercase">
                         {bullUp ? 'ACTIVE' : 'OFFLINE'}
@@ -655,9 +655,8 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between text-[8px] font-black text-slate-500 uppercase border-t border-slate-900/60 pt-3 mt-3">
                 <span className="flex items-center gap-1">
                   <Cpu className="h-3 w-3 text-slate-500" />
-                  CPU: 24%
+                  Running normally
                 </span>
-                <span>Latency: 12ms</span>
               </div>
             </div>
           </div>
