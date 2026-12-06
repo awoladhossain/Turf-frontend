@@ -107,89 +107,106 @@ export default function OwnerPage() {
   }, [mine.data]);
 
   const turfId = turfChoice || turfs[0]?.id || '';
+  const isOwnerHere =
+    user?.role === 'ADMIN' || (mine.data?.owned ?? []).some((turf) => turf.id === turfId);
+  const granted = new Set(
+    (mine.data?.staff ?? []).find((row) => row.turf.id === turfId)?.permissions ?? []
+  );
+  const can = (permission: string) => isOwnerHere || granted.has(permission);
+  const tabs = (
+    [
+      ['board', 'Bookings', can('VIEW_BOOKINGS')],
+      ['walkin', 'Walk-in & slots', can('CREATE_BOOKING') || can('EDIT_TURF')],
+      ['payments', 'bKash / Nagad', can('EDIT_TURF')],
+      ['people', 'Staff', isOwnerHere],
+      ['turf', 'Turf', can('EDIT_TURF')],
+      ['report', 'Report', can('VIEW_BOOKINGS')],
+    ] as const
+  ).filter((entry) => entry[2]);
+  const visibleTab = tabs.some(([key]) => key === tab) ? tab : (tabs[0]?.[0] ?? 'board');
 
   const bookings = useQuery({
     queryKey: ['owner-bookings'],
     queryFn: () => ownerService.bookings(1),
-    enabled: isAuthenticated && tab === 'board',
+    enabled: isAuthenticated && visibleTab === 'board',
   });
 
   const slots = useQuery({
     queryKey: ['owner-slots', turfId, date],
     queryFn: () => turfService.getTurfSlots(turfId, date),
-    enabled: Boolean(turfId) && tab === 'walkin',
+    enabled: Boolean(turfId) && visibleTab === 'walkin',
   });
 
   const methods = useQuery({
     queryKey: ['owner-methods', turfId],
     queryFn: () => ownerService.paymentMethods(turfId),
-    enabled: Boolean(turfId) && tab === 'payments',
+    enabled: Boolean(turfId) && visibleTab === 'payments',
   });
 
   const staff = useQuery({
     queryKey: ['owner-staff', turfId],
     queryFn: () => ownerService.staff(turfId),
-    enabled: Boolean(turfId) && tab === 'people',
+    enabled: Boolean(turfId) && visibleTab === 'people',
   });
 
   const employees = useQuery({
     queryKey: ['owner-employees', turfId],
     queryFn: () => ownerService.employees(turfId),
-    enabled: Boolean(turfId) && tab === 'people',
+    enabled: Boolean(turfId) && visibleTab === 'people',
   });
 
   const salaries = useQuery({
     queryKey: ['owner-salaries', turfId],
     queryFn: () => ownerService.salaries(turfId),
-    enabled: Boolean(turfId) && tab === 'people',
+    enabled: Boolean(turfId) && visibleTab === 'people',
   });
 
   const leaves = useQuery({
     queryKey: ['owner-leaves', turfId],
     queryFn: () => ownerService.leaves(turfId),
-    enabled: Boolean(turfId) && tab === 'people',
+    enabled: Boolean(turfId) && visibleTab === 'people',
   });
 
   const salarySummary = useQuery({
     queryKey: ['owner-salary-summary', turfId],
     queryFn: () => ownerService.salarySummary(turfId),
-    enabled: Boolean(turfId) && tab === 'people',
+    enabled: Boolean(turfId) && visibleTab === 'people',
   });
 
   const leaveSummary = useQuery({
     queryKey: ['owner-leave-summary', turfId],
     queryFn: () => ownerService.leaveSummary(turfId),
-    enabled: Boolean(turfId) && tab === 'people',
+    enabled: Boolean(turfId) && visibleTab === 'people',
   });
 
   const employeeDetail = useQuery({
     queryKey: ['owner-employee', turfId, detailEmployeeId],
     queryFn: () => ownerService.employee(turfId, detailEmployeeId),
-    enabled: Boolean(turfId) && Boolean(detailEmployeeId) && tab === 'people',
+    enabled: Boolean(turfId) && Boolean(detailEmployeeId) && visibleTab === 'people',
   });
 
   const salaryDetail = useQuery({
     queryKey: ['owner-salary', turfId, detailSalaryId],
     queryFn: () => ownerService.salary(turfId, detailSalaryId),
-    enabled: Boolean(turfId) && Boolean(detailSalaryId) && tab === 'people',
+    enabled: Boolean(turfId) && Boolean(detailSalaryId) && visibleTab === 'people',
   });
 
   const leaveDetail = useQuery({
     queryKey: ['owner-leave', turfId, detailLeaveId],
     queryFn: () => ownerService.leave(turfId, detailLeaveId),
-    enabled: Boolean(turfId) && Boolean(detailLeaveId) && tab === 'people',
+    enabled: Boolean(turfId) && Boolean(detailLeaveId) && visibleTab === 'people',
   });
 
   const report = useQuery({
     queryKey: ['owner-report', turfId],
     queryFn: () => ownerService.report(turfId),
-    enabled: Boolean(turfId) && tab === 'report',
+    enabled: Boolean(turfId) && visibleTab === 'report',
   });
 
   const turfDetail = useQuery({
     queryKey: ['owner-turf', turfId],
     queryFn: () => turfService.getTurfById(turfId),
-    enabled: Boolean(turfId) && tab === 'turf',
+    enabled: Boolean(turfId) && visibleTab === 'turf',
   });
 
   const [loadedTurfId, setLoadedTurfId] = useState('');
@@ -413,7 +430,7 @@ export default function OwnerPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-              {user?.role === 'ADMIN' ? 'Admin' : 'Owner'}
+              {user?.role === 'ADMIN' ? 'Admin' : isOwnerHere ? 'Owner' : 'Staff'}
             </p>
             <h1 className="text-2xl font-black">Today&apos;s board</h1>
           </div>
@@ -438,21 +455,12 @@ export default function OwnerPage() {
         )}
 
         <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ['board', 'Bookings'],
-              ['walkin', 'Walk-in & slots'],
-              ['payments', 'bKash / Nagad'],
-              ['people', 'Staff'],
-              ['turf', 'Turf'],
-              ['report', 'Report'],
-            ] as const
-          ).map(([key, label]) => (
+          {tabs.map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
               className={`rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide ${
-                tab === key ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 text-slate-300'
+                visibleTab === key ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 text-slate-300'
               }`}
             >
               {label}
@@ -460,7 +468,7 @@ export default function OwnerPage() {
           ))}
         </div>
 
-        {tab === 'board' && (
+        {visibleTab === 'board' && can('VIEW_BOOKINGS') && (
           <section className="space-y-3">
             {bookings.isLoading && <p className="text-sm text-slate-500">Loading bookings...</p>}
             {turfBookings.map((booking) => (
@@ -489,30 +497,34 @@ export default function OwnerPage() {
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {booking.channel === 'REQUEST' && booking.status === 'PENDING' && (
-                      <button
-                        className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-slate-950"
-                        onClick={() =>
-                          run(() => ownerService.confirm(booking.id), 'Request confirmed')
-                        }
-                      >
-                        Confirm
-                      </button>
-                    )}
-                    {booking.status !== 'CANCELLED' && booking.paymentStatus !== 'PAID' && (
-                      <button
-                        className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-black"
-                        onClick={() =>
-                          run(
-                            () => ownerService.verifyPayment(booking.id),
-                            'Payment marked received'
-                          )
-                        }
-                      >
-                        Mark paid
-                      </button>
-                    )}
-                    {booking.status === 'PENDING' && (
+                    {can('UPDATE_BOOKING') &&
+                      booking.channel === 'REQUEST' &&
+                      booking.status === 'PENDING' && (
+                        <button
+                          className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-slate-950"
+                          onClick={() =>
+                            run(() => ownerService.confirm(booking.id), 'Request confirmed')
+                          }
+                        >
+                          Confirm
+                        </button>
+                      )}
+                    {can('UPDATE_BOOKING') &&
+                      booking.status !== 'CANCELLED' &&
+                      booking.paymentStatus !== 'PAID' && (
+                        <button
+                          className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-black"
+                          onClick={() =>
+                            run(
+                              () => ownerService.verifyPayment(booking.id),
+                              'Payment marked received'
+                            )
+                          }
+                        >
+                          Mark paid
+                        </button>
+                      )}
+                    {can('UPDATE_BOOKING') && booking.status === 'PENDING' && (
                       <button
                         className="rounded-lg bg-rose-500/20 px-3 py-2 text-xs font-black text-rose-300"
                         onClick={() => {
@@ -528,16 +540,17 @@ export default function OwnerPage() {
                         Reject
                       </button>
                     )}
-                    {(booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
-                      <button
-                        className="rounded-lg px-3 py-2 text-xs font-black text-slate-400"
-                        onClick={() =>
-                          run(() => ownerService.cancel(booking.id), 'Booking cancelled')
-                        }
-                      >
-                        Cancel
-                      </button>
-                    )}
+                    {can('CANCEL_BOOKING') &&
+                      (booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
+                        <button
+                          className="rounded-lg px-3 py-2 text-xs font-black text-slate-400"
+                          onClick={() =>
+                            run(() => ownerService.cancel(booking.id), 'Booking cancelled')
+                          }
+                        >
+                          Cancel
+                        </button>
+                      )}
                   </div>
                 </div>
               </article>
@@ -548,124 +561,131 @@ export default function OwnerPage() {
           </section>
         )}
 
-        {tab === 'walkin' && (
+        {visibleTab === 'walkin' && (can('CREATE_BOOKING') || can('EDIT_TURF')) && (
           <section className="grid gap-6 md:grid-cols-2">
-            <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!slotId) return toast.error('Pick a free slot');
-                walkIn.mutate();
-              }}
-            >
-              <h2 className="font-black">Walk-in</h2>
-              <Calendar
-                mode="single"
-                selected={(() => {
-                  const [year, month, day] = date.split('-').map(Number);
-                  return new Date(year, month - 1, day);
-                })()}
-                onSelect={(selected) => {
-                  if (!selected) return;
-                  const month = String(selected.getMonth() + 1).padStart(2, '0');
-                  const day = String(selected.getDate()).padStart(2, '0');
-                  setDate(`${selected.getFullYear()}-${month}-${day}`);
+            {can('CREATE_BOOKING') && (
+              <form
+                className="space-y-3 rounded-2xl border border-slate-800 p-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!slotId) return toast.error('Pick a free slot');
+                  walkIn.mutate();
                 }}
-              />
-              <input
-                className={field}
-                placeholder="Customer name"
-                value={walkName}
-                onChange={(e) => setWalkName(e.target.value)}
-                required
-              />
-              <input
-                className={field}
-                placeholder="01XXXXXXXXX"
-                value={walkPhone}
-                onChange={(e) => setWalkPhone(e.target.value)}
-                required
-              />
-              <button
-                className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
-                disabled={walkIn.isPending}
               >
-                Book walk-in
-              </button>
-            </form>
-            <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                addSlot.mutate();
-              }}
-            >
-              <h2 className="font-black">Custom slot</h2>
-              <p className="text-xs text-slate-500">
-                Uses the date selected on the walk-in form. Enter times in 24-hour format.
-              </p>
-              <div className="grid grid-cols-2 gap-2">
+                <h2 className="font-black">Walk-in</h2>
+                <Calendar
+                  mode="single"
+                  selected={(() => {
+                    const [year, month, day] = date.split('-').map(Number);
+                    return new Date(year, month - 1, day);
+                  })()}
+                  onSelect={(selected) => {
+                    if (!selected) return;
+                    const month = String(selected.getMonth() + 1).padStart(2, '0');
+                    const day = String(selected.getDate()).padStart(2, '0');
+                    setDate(`${selected.getFullYear()}-${month}-${day}`);
+                  }}
+                />
                 <input
                   className={field}
-                  type="time"
-                  value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
+                  placeholder="Customer name"
+                  value={walkName}
+                  onChange={(e) => setWalkName(e.target.value)}
                   required
                 />
                 <input
                   className={field}
-                  type="time"
-                  value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
+                  placeholder="01XXXXXXXXX"
+                  value={walkPhone}
+                  onChange={(e) => setWalkPhone(e.target.value)}
                   required
                 />
-              </div>
-              <input
-                className={field}
-                type="number"
-                min={0}
-                placeholder="Price, blank uses turf price"
-                value={customPrice}
-                onChange={(e) => setCustomPrice(e.target.value)}
-              />
-              <button
-                className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
-                disabled={addSlot.isPending}
-              >
-                Add slot
-              </button>
-            </form>
-            <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const days = Number(generateDays);
-                if (!Number.isInteger(days) || days < 1 || days > 30) {
-                  toast.error('Choose between 1 and 30 days');
-                  return;
-                }
-                generateSlots.mutate();
-              }}
-            >
-              <h2 className="font-black">Generate upcoming slots</h2>
-              <p className="text-xs text-slate-500">
-                Fills the turf opening hours for the next few days. Existing slots stay as they are.
-              </p>
-              <input
-                className={field}
-                type="number"
-                min={1}
-                max={30}
-                value={generateDays}
-                onChange={(e) => setGenerateDays(e.target.value)}
-              />
-              <button
-                className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
-                disabled={generateSlots.isPending}
-              >
-                Generate
-              </button>
-            </form>
+                <button
+                  className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                  disabled={walkIn.isPending}
+                >
+                  Book walk-in
+                </button>
+              </form>
+            )}
+            {can('EDIT_TURF') && (
+              <>
+                <form
+                  className="space-y-3 rounded-2xl border border-slate-800 p-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    addSlot.mutate();
+                  }}
+                >
+                  <h2 className="font-black">Custom slot</h2>
+                  <p className="text-xs text-slate-500">
+                    Uses the date selected on the walk-in form. Enter times in 24-hour format.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      className={field}
+                      type="time"
+                      value={customStart}
+                      onChange={(e) => setCustomStart(e.target.value)}
+                      required
+                    />
+                    <input
+                      className={field}
+                      type="time"
+                      value={customEnd}
+                      onChange={(e) => setCustomEnd(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <input
+                    className={field}
+                    type="number"
+                    min={0}
+                    placeholder="Price, blank uses turf price"
+                    value={customPrice}
+                    onChange={(e) => setCustomPrice(e.target.value)}
+                  />
+                  <button
+                    className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
+                    disabled={addSlot.isPending}
+                  >
+                    Add slot
+                  </button>
+                </form>
+                <form
+                  className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const days = Number(generateDays);
+                    if (!Number.isInteger(days) || days < 1 || days > 30) {
+                      toast.error('Choose between 1 and 30 days');
+                      return;
+                    }
+                    generateSlots.mutate();
+                  }}
+                >
+                  <h2 className="font-black">Generate upcoming slots</h2>
+                  <p className="text-xs text-slate-500">
+                    Fills the turf opening hours for the next few days. Existing slots stay as they
+                    are.
+                  </p>
+                  <input
+                    className={field}
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={generateDays}
+                    onChange={(e) => setGenerateDays(e.target.value)}
+                  />
+                  <button
+                    className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
+                    disabled={generateSlots.isPending}
+                  >
+                    Generate
+                  </button>
+                </form>
+              </>
+            )}
             <div className="space-y-2 md:col-span-2">
               {(slots.data?.slots ?? []).map((slot) => {
                 const taken = slot.isBooked || slot.isBlocked;
@@ -683,7 +703,7 @@ export default function OwnerPage() {
                       {formatSlotTime(slot.startTime)} – {formatSlotTime(slot.endTime)}
                       {slot.isBooked ? ' · booked' : slot.isBlocked ? ' · blocked' : ''}
                     </button>
-                    {!slot.isBooked && (
+                    {can('EDIT_TURF') && !slot.isBooked && (
                       <div className="flex gap-3">
                         <button
                           className="text-xs font-black text-slate-400"
@@ -726,7 +746,7 @@ export default function OwnerPage() {
           </section>
         )}
 
-        {tab === 'payments' && (
+        {visibleTab === 'payments' && can('EDIT_TURF') && (
           <section className="grid gap-6 md:grid-cols-2">
             <form
               className="space-y-3 rounded-2xl border border-slate-800 p-4"
@@ -862,7 +882,7 @@ export default function OwnerPage() {
           </section>
         )}
 
-        {tab === 'people' && (
+        {visibleTab === 'people' && isOwnerHere && (
           <section className="grid gap-6 md:grid-cols-2">
             <div className="space-y-3">
               <form
@@ -1394,7 +1414,7 @@ export default function OwnerPage() {
           </section>
         )}
 
-        {tab === 'turf' && (
+        {visibleTab === 'turf' && can('EDIT_TURF') && (
           <section className="grid gap-6 md:grid-cols-2">
             <form
               className="space-y-3 rounded-2xl border border-slate-800 p-4"
@@ -1519,7 +1539,7 @@ export default function OwnerPage() {
           </section>
         )}
 
-        {tab === 'report' && (
+        {visibleTab === 'report' && can('VIEW_BOOKINGS') && (
           <section className="space-y-4 rounded-2xl border border-slate-800 p-4">
             <h2 className="font-black">This month</h2>
             {metrics && (
