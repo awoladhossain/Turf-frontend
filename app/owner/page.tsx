@@ -87,6 +87,9 @@ export default function OwnerPage() {
   const [turfDuration, setTurfDuration] = useState('60');
   const [turfImages, setTurfImages] = useState<string[]>([]);
   const [imageUrl, setImageUrl] = useState('');
+  const [rejectTarget, setRejectTarget] = useState<{ id: string; name: string } | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
 
   useEffect(() => {
     if (!isFetchingMe && !isAuthenticated) router.replace('/login?redirect=/owner');
@@ -528,13 +531,11 @@ export default function OwnerPage() {
                       <button
                         className="rounded-lg bg-rose-500/20 px-3 py-2 text-xs font-black text-rose-300"
                         onClick={() => {
-                          const reason = window.prompt('Why reject this payment?');
-                          if (reason?.trim()) {
-                            run(
-                              () => ownerService.rejectPayment(booking.id, reason.trim()),
-                              'Payment rejected'
-                            );
-                          }
+                          setRejectReason('');
+                          setRejectTarget({
+                            id: booking.id,
+                            name: customerLabel(booking),
+                          });
                         }}
                       >
                         Reject
@@ -1575,6 +1576,72 @@ export default function OwnerPage() {
           </section>
         )}
       </div>
+
+      {rejectTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4"
+          onClick={() => {
+            if (!rejecting) setRejectTarget(null);
+          }}
+        >
+          <form
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-[#0b1220] p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const reason = rejectReason.trim();
+              if (!reason || rejecting) return;
+              setRejecting(true);
+              ownerService
+                .rejectPayment(rejectTarget.id, reason)
+                .then(() => {
+                  toast.success('Payment rejected');
+                  refreshBoard();
+                  setRejectTarget(null);
+                  setRejectReason('');
+                })
+                .catch((error) => toast.error(getErrorMessage(error)))
+                .finally(() => setRejecting(false));
+            }}
+          >
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-rose-300">
+                Reject payment
+              </p>
+              <h2 className="mt-1 text-lg font-black">Why reject {rejectTarget.name}?</h2>
+              <p className="mt-1 text-xs text-slate-400">
+                The booking will be cancelled and the slot will open again.
+              </p>
+            </div>
+            <textarea
+              autoFocus
+              required
+              maxLength={255}
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value)}
+              placeholder="TrxID not found, or the amount is wrong"
+              className="h-24 w-full resize-none rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-400/50"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-lg px-4 py-2 text-xs font-black text-slate-300"
+                disabled={rejecting}
+                onClick={() => setRejectTarget(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!rejectReason.trim() || rejecting}
+                className="rounded-lg bg-rose-500 px-4 py-2 text-xs font-black text-white disabled:opacity-40"
+              >
+                {rejecting ? 'Rejecting...' : 'Reject payment'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </main>
   );
 }
