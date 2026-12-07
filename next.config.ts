@@ -4,7 +4,7 @@ import type { NextConfig } from 'next';
 // the browser stays on the Vercel host and the login cookie remains first-party.
 // This quick-tunnel address changes every time cloudflared restarts.
 const apiProxyTarget = (
-  process.env.API_PROXY_TARGET || 'https://essence-saving-context-continuity.trycloudflare.com'
+  process.env.API_PROXY_TARGET || 'https://reveal-administrator-explained-bar.trycloudflare.com'
 ).replace(/\/$/, '');
 
 const nextConfig: NextConfig = {
