@@ -5,7 +5,7 @@ import { getErrorMessage } from '@/services/api';
 import adminService from '@/services/admin.service';
 import ownerService, { OwnerBooking, OwnedTurf } from '@/services/owner.service';
 import turfService from '@/services/turf.service';
-import { formatSlotRange, formatSlotTime } from '@/lib/utils';
+import { formatSlotTime } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -35,6 +35,42 @@ function localDate(offset = 0) {
 
 function customerLabel(booking: OwnerBooking) {
   return booking.customerName || booking.user?.name || 'Player';
+}
+
+const STATUS_TONE: Record<OwnerBooking['status'], string> = {
+  PENDING: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
+  CONFIRMED: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
+  CANCELLED: 'border-rose-400/20 bg-rose-400/10 text-rose-200',
+  COMPLETED: 'border-sky-400/30 bg-sky-400/10 text-sky-200',
+};
+
+const STATUS_RANK: Record<OwnerBooking['status'], number> = {
+  PENDING: 0,
+  CONFIRMED: 1,
+  COMPLETED: 2,
+  CANCELLED: 3,
+};
+
+const CHANNEL_LABEL: Record<OwnerBooking['channel'], string> = {
+  PLAYER: 'Player',
+  WALK_IN: 'Walk-in',
+  REQUEST: 'Request',
+};
+
+const PAYMENT_LABEL: Record<string, string> = {
+  INITIATED: 'Unpaid',
+  PROCESSING: 'Checking',
+  PAID: 'Paid',
+  FAILED: 'Failed',
+  REFUNDED: 'Refunded',
+};
+
+function bookingDay(date?: string) {
+  if (!date) return '';
+  const day = date.slice(0, 10);
+  const parsed = new Date(`${day}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return day;
+  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 export default function OwnerPage() {
@@ -438,7 +474,7 @@ export default function OwnerPage() {
             <h1 className="text-2xl font-black">Today&apos;s board</h1>
           </div>
           <select
-            className={field + ' w-auto'}
+            className="h-11 w-full max-w-xs rounded-xl border border-white/10 bg-[#0b1220] px-3 text-sm font-semibold text-white outline-none"
             value={turfId}
             onChange={(e) => setTurfId(e.target.value)}
           >
@@ -457,13 +493,15 @@ export default function OwnerPage() {
           </p>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-1">
           {tabs.map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
-              className={`rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide ${
-                visibleTab === key ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 text-slate-300'
+              className={`shrink-0 rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide ${
+                visibleTab === key
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'border border-white/10 bg-white/5 text-slate-300'
               }`}
             >
               {label}
@@ -472,92 +510,143 @@ export default function OwnerPage() {
         </div>
 
         {visibleTab === 'board' && can('VIEW_BOOKINGS') && (
-          <section className="space-y-3">
-            {bookings.isLoading && <p className="text-sm text-slate-500">Loading bookings...</p>}
-            {turfBookings.map((booking) => (
-              <article
-                key={booking.id}
-                className="rounded-2xl border border-slate-800 bg-[#0d1425]/50 p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-black">{customerLabel(booking)}</p>
-                    <p className="text-xs text-slate-400">
-                      {booking.customerPhone || booking.user?.phone || 'No phone'} ·{' '}
-                      {booking.channel} · {booking.status}
-                    </p>
-                    <p className="mt-1 text-sm text-emerald-300">
-                      {booking.slot
-                        ? formatSlotRange(booking.slot.startTime, booking.slot.endTime)
-                        : 'No slot'}{' '}
-                      · ৳{Number(booking.totalAmount)}
-                    </p>
-                    {booking.transactionId && (
-                      <p className="text-xs text-amber-300">
-                        {booking.paymentProvider} {booking.senderNumber} · Trx{' '}
-                        {booking.transactionId}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {can('UPDATE_BOOKING') &&
-                      booking.channel === 'REQUEST' &&
-                      booking.status === 'PENDING' && (
-                        <button
-                          className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-slate-950"
-                          onClick={() =>
-                            run(() => ownerService.confirm(booking.id), 'Request confirmed')
-                          }
+          <section className="overflow-hidden rounded-3xl border border-white/10 bg-[#0b1220]">
+            <div className="flex items-end justify-between gap-3 border-b border-white/5 px-5 py-4">
+              <div>
+                <h2 className="text-sm font-black">Bookings</h2>
+                <p className="text-xs text-slate-500">
+                  {turfBookings.filter((booking) => booking.status !== 'CANCELLED').length} open ·{' '}
+                  {turfBookings.filter((booking) => booking.status === 'CANCELLED').length}{' '}
+                  cancelled
+                </p>
+              </div>
+            </div>
+            {bookings.isLoading && (
+              <p className="px-5 py-6 text-sm text-slate-500">Loading bookings...</p>
+            )}
+            <div className="divide-y divide-white/5">
+              {[...turfBookings]
+                .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status])
+                .map((booking) => {
+                  const cancelled = booking.status === 'CANCELLED';
+                  const phone = booking.customerPhone || booking.user?.phone || 'No phone';
+                  return (
+                    <article
+                      key={booking.id}
+                      className={`flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center ${
+                        cancelled ? 'bg-black/20' : ''
+                      }`}
+                    >
+                      <div className="w-full shrink-0 sm:w-28">
+                        <p
+                          className={`text-lg font-black tracking-tight ${
+                            cancelled ? 'text-slate-500' : 'text-white'
+                          }`}
                         >
-                          Confirm
-                        </button>
-                      )}
-                    {can('UPDATE_BOOKING') &&
-                      booking.status !== 'CANCELLED' &&
-                      booking.paymentStatus !== 'PAID' && (
-                        <button
-                          className="rounded-lg bg-slate-800 px-3 py-2 text-xs font-black"
-                          onClick={() =>
-                            run(
-                              () => ownerService.verifyPayment(booking.id),
-                              'Payment marked received'
-                            )
-                          }
+                          {booking.slot ? formatSlotTime(booking.slot.startTime) : '—'}
+                        </p>
+                        <p className="text-[11px] font-semibold text-slate-500">
+                          {booking.slot
+                            ? `${formatSlotTime(booking.slot.endTime)} · ${bookingDay(booking.slot.date)}`
+                            : 'No slot'}
+                        </p>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className={`font-black ${cancelled ? 'text-slate-400' : ''}`}>
+                            {customerLabel(booking)}
+                          </p>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${STATUS_TONE[booking.status]}`}
+                          >
+                            {booking.status}
+                          </span>
+                          <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            {CHANNEL_LABEL[booking.channel]}
+                          </span>
+                          {!cancelled && (
+                            <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                              {PAYMENT_LABEL[booking.paymentStatus] || booking.paymentStatus}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-400">{phone}</p>
+                        {booking.transactionId && (
+                          <p className="mt-1 truncate text-xs text-amber-200/80">
+                            {booking.paymentProvider} {booking.senderNumber} ·{' '}
+                            {booking.transactionId}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+                        <p
+                          className={`text-lg font-black ${
+                            cancelled ? 'text-slate-500' : 'text-emerald-300'
+                          }`}
                         >
-                          Mark paid
-                        </button>
-                      )}
-                    {can('UPDATE_BOOKING') && booking.status === 'PENDING' && (
-                      <button
-                        className="rounded-lg bg-rose-500/20 px-3 py-2 text-xs font-black text-rose-300"
-                        onClick={() => {
-                          setRejectReason('');
-                          setRejectTarget({
-                            id: booking.id,
-                            name: customerLabel(booking),
-                          });
-                        }}
-                      >
-                        Reject
-                      </button>
-                    )}
-                    {can('CANCEL_BOOKING') &&
-                      (booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
-                        <button
-                          className="rounded-lg px-3 py-2 text-xs font-black text-slate-400"
-                          onClick={() =>
-                            run(() => ownerService.cancel(booking.id), 'Booking cancelled')
-                          }
-                        >
-                          Cancel
-                        </button>
-                      )}
-                  </div>
-                </div>
-              </article>
-            ))}
+                          ৳{Number(booking.totalAmount)}
+                        </p>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {can('UPDATE_BOOKING') &&
+                            booking.channel === 'REQUEST' &&
+                            booking.status === 'PENDING' && (
+                              <button
+                                className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-black text-slate-950"
+                                onClick={() =>
+                                  run(() => ownerService.confirm(booking.id), 'Request confirmed')
+                                }
+                              >
+                                Confirm
+                              </button>
+                            )}
+                          {can('UPDATE_BOOKING') &&
+                            booking.status !== 'CANCELLED' &&
+                            booking.paymentStatus !== 'PAID' && (
+                              <button
+                                className="rounded-lg bg-white/10 px-3 py-2 text-xs font-black"
+                                onClick={() =>
+                                  run(
+                                    () => ownerService.verifyPayment(booking.id),
+                                    'Payment marked received'
+                                  )
+                                }
+                              >
+                                Mark paid
+                              </button>
+                            )}
+                          {can('UPDATE_BOOKING') && booking.status === 'PENDING' && (
+                            <button
+                              className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-black text-rose-200"
+                              onClick={() => {
+                                setRejectReason('');
+                                setRejectTarget({
+                                  id: booking.id,
+                                  name: customerLabel(booking),
+                                });
+                              }}
+                            >
+                              Reject
+                            </button>
+                          )}
+                          {can('CANCEL_BOOKING') &&
+                            (booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
+                              <button
+                                className="rounded-lg px-3 py-2 text-xs font-black text-slate-400"
+                                onClick={() =>
+                                  run(() => ownerService.cancel(booking.id), 'Booking cancelled')
+                                }
+                              >
+                                Cancel
+                              </button>
+                            )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
             {!bookings.isLoading && turfBookings.length === 0 && (
-              <p className="text-sm text-slate-500">No bookings on this turf yet.</p>
+              <p className="px-5 py-8 text-sm text-slate-500">No bookings on this turf yet.</p>
             )}
           </section>
         )}
