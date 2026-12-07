@@ -6,16 +6,17 @@ import adminService from '@/services/admin.service';
 import ownerService, { OwnerBooking, OwnedTurf } from '@/services/owner.service';
 import turfService from '@/services/turf.service';
 import { formatSlotTime } from '@/lib/utils';
-import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 
 const field =
-  'h-10 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 text-sm text-white outline-none focus:border-emerald-500/40';
+  'h-11 w-full rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none scheme-dark focus:border-emerald-500/40';
+const panel = 'space-y-3 rounded-3xl border border-white/10 bg-[#0b1220] p-5';
 
 const PERMISSIONS = [
   ['VIEW_BOOKINGS', 'See bookings'],
@@ -71,6 +72,69 @@ function bookingDay(date?: string) {
   const parsed = new Date(`${day}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return day;
   return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function DarkSelect({
+  value,
+  onChange,
+  options,
+  placeholder = 'Select',
+  className = '',
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((item) => item.value === value);
+  return (
+    <div className={`relative ${className}`}>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-3 text-left text-sm font-semibold text-white"
+      >
+        <span className={`truncate ${selected ? '' : 'text-slate-500'}`}>
+          {selected?.label || placeholder}
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="Close list"
+            className="fixed inset-0 z-30 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute z-40 mt-2 max-h-60 w-full overflow-auto rounded-xl border border-white/10 bg-[#121a2b] p-1 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
+            {options.map((item) => {
+              const active = item.value === value;
+              return (
+                <button
+                  key={item.value || 'empty'}
+                  type="button"
+                  onClick={() => {
+                    onChange(item.value);
+                    setOpen(false);
+                  }}
+                  className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold ${
+                    active ? 'bg-emerald-500 text-slate-950' : 'text-slate-200 hover:bg-white/5'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function OwnerPage() {
@@ -473,17 +537,13 @@ export default function OwnerPage() {
             </p>
             <h1 className="text-2xl font-black">Today&apos;s board</h1>
           </div>
-          <select
-            className="h-11 w-full max-w-xs rounded-xl border border-white/10 bg-[#0b1220] px-3 text-sm font-semibold text-white outline-none"
+          <DarkSelect
+            className="w-full max-w-xs"
             value={turfId}
-            onChange={(e) => setTurfId(e.target.value)}
-          >
-            {turfs.map((turf) => (
-              <option key={turf.id} value={turf.id}>
-                {turf.name}
-              </option>
-            ))}
-          </select>
+            onChange={setTurfId}
+            options={turfs.map((turf) => ({ value: turf.id, label: turf.name }))}
+            placeholder="Select turf"
+          />
         </div>
 
         {mine.isSuccess && turfs.length === 0 && (
@@ -652,10 +712,10 @@ export default function OwnerPage() {
         )}
 
         {visibleTab === 'walkin' && (can('CREATE_BOOKING') || can('EDIT_TURF')) && (
-          <section className="grid gap-6 md:grid-cols-2">
+          <section className="grid gap-4 lg:grid-cols-[320px_1fr]">
             {can('CREATE_BOOKING') && (
               <form
-                className="space-y-3 rounded-2xl border border-slate-800 p-4"
+                className={panel}
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (!slotId) return toast.error('Pick a free slot');
@@ -663,18 +723,12 @@ export default function OwnerPage() {
                 }}
               >
                 <h2 className="font-black">Walk-in</h2>
-                <Calendar
-                  mode="single"
-                  selected={(() => {
-                    const [year, month, day] = date.split('-').map(Number);
-                    return new Date(year, month - 1, day);
-                  })()}
-                  onSelect={(selected) => {
-                    if (!selected) return;
-                    const month = String(selected.getMonth() + 1).padStart(2, '0');
-                    const day = String(selected.getDate()).padStart(2, '0');
-                    setDate(`${selected.getFullYear()}-${month}-${day}`);
-                  }}
+                <input
+                  className={field}
+                  type="date"
+                  value={date}
+                  onChange={(event) => setDate(event.target.value)}
+                  required
                 />
                 <input
                   className={field}
@@ -691,17 +745,79 @@ export default function OwnerPage() {
                   required
                 />
                 <button
-                  className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
+                  className="h-11 rounded-xl bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
                   disabled={walkIn.isPending}
                 >
                   Book walk-in
                 </button>
               </form>
             )}
+            <div className={panel}>
+              <h2 className="font-black">Slots · {bookingDay(date)}</h2>
+              <div className="divide-y divide-white/5">
+                {(slots.data?.slots ?? []).map((slot) => {
+                  const taken = slot.isBooked || slot.isBlocked;
+                  return (
+                    <div key={slot.id} className="flex items-center justify-between gap-3 py-3">
+                      <button
+                        type="button"
+                        disabled={taken || !can('CREATE_BOOKING')}
+                        onClick={() => setSlotId(slot.id)}
+                        className={`text-left text-sm font-black ${
+                          slotId === slot.id ? 'text-emerald-300' : 'text-white'
+                        } disabled:text-slate-600`}
+                      >
+                        {formatSlotTime(slot.startTime)} – {formatSlotTime(slot.endTime)}
+                        {slot.isBooked ? ' · booked' : slot.isBlocked ? ' · blocked' : ''}
+                      </button>
+                      {can('EDIT_TURF') && !slot.isBooked && (
+                        <div className="flex gap-2">
+                          <button
+                            className="rounded-lg bg-white/5 px-3 py-1.5 text-[11px] font-black text-slate-300"
+                            onClick={() =>
+                              run(
+                                () =>
+                                  ownerService.blockSlot(
+                                    turfId,
+                                    slot.id,
+                                    !slot.isBlocked,
+                                    slot.isBlocked ? undefined : 'Blocked by owner'
+                                  ),
+                                slot.isBlocked ? 'Slot opened' : 'Slot blocked'
+                              )
+                            }
+                          >
+                            {slot.isBlocked ? 'Unblock' : 'Block'}
+                          </button>
+                          <button
+                            className="rounded-lg bg-rose-500/10 px-3 py-1.5 text-[11px] font-black text-rose-200"
+                            onClick={() =>
+                              run(
+                                () => ownerService.deleteSlot(turfId, slot.id),
+                                'Slot deleted'
+                              ).then(() =>
+                                queryClient.invalidateQueries({
+                                  queryKey: ['owner-slots', turfId, date],
+                                })
+                              )
+                            }
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {!slots.isLoading && (slots.data?.slots ?? []).length === 0 && (
+                  <p className="py-4 text-sm text-slate-500">No slots on this date.</p>
+                )}
+              </div>
+            </div>
             {can('EDIT_TURF') && (
               <>
                 <form
-                  className="space-y-3 rounded-2xl border border-slate-800 p-4"
+                  className={panel}
                   onSubmit={(event) => {
                     event.preventDefault();
                     addSlot.mutate();
@@ -709,7 +825,7 @@ export default function OwnerPage() {
                 >
                   <h2 className="font-black">Custom slot</h2>
                   <p className="text-xs text-slate-500">
-                    Uses the date selected on the walk-in form. Enter times in 24-hour format.
+                    Uses {bookingDay(date)}. Times stay in 24-hour format.
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <input
@@ -736,14 +852,14 @@ export default function OwnerPage() {
                     onChange={(e) => setCustomPrice(e.target.value)}
                   />
                   <button
-                    className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
+                    className="h-11 rounded-xl bg-white/10 px-4 text-xs font-black uppercase"
                     disabled={addSlot.isPending}
                   >
                     Add slot
                   </button>
                 </form>
                 <form
-                  className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
+                  className={panel}
                   onSubmit={(event) => {
                     event.preventDefault();
                     const days = Number(generateDays);
@@ -756,11 +872,10 @@ export default function OwnerPage() {
                 >
                   <h2 className="font-black">Generate upcoming slots</h2>
                   <p className="text-xs text-slate-500">
-                    Fills the turf opening hours for the next few days. Existing slots stay as they
-                    are.
+                    Fills opening hours for the next few days. Existing slots stay as they are.
                   </p>
                   <input
-                    className={field}
+                    className="h-11 w-28 rounded-xl border border-white/10 bg-black/30 px-3 text-sm text-white outline-none scheme-dark"
                     type="number"
                     min={1}
                     max={30}
@@ -768,7 +883,7 @@ export default function OwnerPage() {
                     onChange={(e) => setGenerateDays(e.target.value)}
                   />
                   <button
-                    className="h-10 rounded-lg bg-slate-800 px-4 text-xs font-black uppercase"
+                    className="h-11 rounded-xl bg-white/10 px-4 text-xs font-black uppercase"
                     disabled={generateSlots.isPending}
                   >
                     Generate
@@ -776,85 +891,27 @@ export default function OwnerPage() {
                 </form>
               </>
             )}
-            <div className="space-y-2 md:col-span-2">
-              {(slots.data?.slots ?? []).map((slot) => {
-                const taken = slot.isBooked || slot.isBlocked;
-                return (
-                  <div
-                    key={slot.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-800 px-3 py-2"
-                  >
-                    <button
-                      type="button"
-                      disabled={taken}
-                      onClick={() => setSlotId(slot.id)}
-                      className={`text-left text-sm font-bold ${slotId === slot.id ? 'text-emerald-300' : 'text-white'} disabled:text-slate-600`}
-                    >
-                      {formatSlotTime(slot.startTime)} – {formatSlotTime(slot.endTime)}
-                      {slot.isBooked ? ' · booked' : slot.isBlocked ? ' · blocked' : ''}
-                    </button>
-                    {can('EDIT_TURF') && !slot.isBooked && (
-                      <div className="flex gap-3">
-                        <button
-                          className="text-xs font-black text-slate-400"
-                          onClick={() =>
-                            run(
-                              () =>
-                                ownerService.blockSlot(
-                                  turfId,
-                                  slot.id,
-                                  !slot.isBlocked,
-                                  slot.isBlocked ? undefined : 'Blocked by owner'
-                                ),
-                              slot.isBlocked ? 'Slot opened' : 'Slot blocked'
-                            )
-                          }
-                        >
-                          {slot.isBlocked ? 'Unblock' : 'Block'}
-                        </button>
-                        <button
-                          className="text-xs font-black text-rose-300"
-                          onClick={() =>
-                            run(
-                              () => ownerService.deleteSlot(turfId, slot.id),
-                              'Slot deleted'
-                            ).then(() =>
-                              queryClient.invalidateQueries({
-                                queryKey: ['owner-slots', turfId, date],
-                              })
-                            )
-                          }
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </section>
         )}
 
         {visibleTab === 'payments' && can('EDIT_TURF') && (
-          <section className="grid gap-6 md:grid-cols-2">
+          <section className="grid gap-4 md:grid-cols-2">
             <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              className={panel}
               onSubmit={(event) => {
                 event.preventDefault();
                 saveMethod.mutate();
               }}
             >
               <h2 className="font-black">{editingMethodId ? 'Update number' : 'Payment number'}</h2>
-              <select
-                className={field}
+              <DarkSelect
                 value={provider}
-                onChange={(e) => setProvider(e.target.value)}
-              >
-                {['BKASH', 'NAGAD', 'ROCKET', 'UPAY', 'BANK', 'CASH'].map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
+                onChange={setProvider}
+                options={['BKASH', 'NAGAD', 'ROCKET', 'UPAY', 'BANK', 'CASH'].map((item) => ({
+                  value: item,
+                  label: item,
+                }))}
+              />
               <input
                 className={field}
                 placeholder="Account number"
@@ -899,7 +956,7 @@ export default function OwnerPage() {
             </form>
             <div className="space-y-2">
               {(Array.isArray(methods.data) ? methods.data : []).map((method) => (
-                <div key={method.id} className="rounded-xl border border-slate-800 p-3">
+                <div key={method.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-black">
@@ -976,7 +1033,7 @@ export default function OwnerPage() {
           <section className="grid gap-6 md:grid-cols-2">
             <div className="space-y-3">
               <form
-                className="space-y-3 rounded-2xl border border-slate-800 p-4"
+                className={panel}
                 onSubmit={(event) => {
                   event.preventDefault();
                   addStaff.mutate();
@@ -1070,7 +1127,7 @@ export default function OwnerPage() {
               ))}
             </div>
             <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              className={panel}
               onSubmit={(event) => {
                 event.preventDefault();
                 saveEmployee.mutate();
@@ -1190,7 +1247,7 @@ export default function OwnerPage() {
               )}
             </form>
             <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
+              className={`${panel} md:col-span-2`}
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!salaryEmployeeId) return toast.error('Pick an employee');
@@ -1204,18 +1261,15 @@ export default function OwnerPage() {
                   {Number(salarySummary.data.pending.totalNetAmount || 0)}
                 </p>
               )}
-              <select
-                className={field}
+              <DarkSelect
                 value={salaryEmployeeId}
-                onChange={(e) => setSalaryEmployeeId(e.target.value)}
-              >
-                <option value="">Select employee</option>
-                {(employees.data?.data ?? []).map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSalaryEmployeeId}
+                placeholder="Select employee"
+                options={(employees.data?.data ?? []).map((employee) => ({
+                  value: employee.id,
+                  label: employee.name,
+                }))}
+              />
               <div className="grid grid-cols-3 gap-2">
                 <input
                   className={field}
@@ -1341,7 +1395,7 @@ export default function OwnerPage() {
               )}
             </form>
             <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4 md:col-span-2"
+              className={`${panel} md:col-span-2`}
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!leaveEmployeeId) return toast.error('Pick an employee');
@@ -1355,18 +1409,15 @@ export default function OwnerPage() {
                   {leaveSummary.data.totalApprovedDaysCount} days
                 </p>
               )}
-              <select
-                className={field}
+              <DarkSelect
                 value={leaveEmployeeId}
-                onChange={(e) => setLeaveEmployeeId(e.target.value)}
-              >
-                <option value="">Select employee</option>
-                {(employees.data?.data ?? []).map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setLeaveEmployeeId}
+                placeholder="Select employee"
+                options={(employees.data?.data ?? []).map((employee) => ({
+                  value: employee.id,
+                  label: employee.name,
+                }))}
+              />
               <div className="grid grid-cols-2 gap-2">
                 <input
                   className={field}
@@ -1383,15 +1434,14 @@ export default function OwnerPage() {
                   required
                 />
               </div>
-              <select
-                className={field}
+              <DarkSelect
                 value={leaveType}
-                onChange={(e) => setLeaveType(e.target.value)}
-              >
-                {['CASUAL', 'SICK', 'UNPAID', 'OTHER'].map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
+                onChange={setLeaveType}
+                options={['CASUAL', 'SICK', 'UNPAID', 'OTHER'].map((item) => ({
+                  value: item,
+                  label: item,
+                }))}
+              />
               <button
                 className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
                 disabled={recordLeave.isPending}
@@ -1507,7 +1557,7 @@ export default function OwnerPage() {
         {visibleTab === 'turf' && can('EDIT_TURF') && (
           <section className="grid gap-6 md:grid-cols-2">
             <form
-              className="space-y-3 rounded-2xl border border-slate-800 p-4"
+              className={panel}
               onSubmit={(event) => {
                 event.preventDefault();
                 saveTurf.mutate();
@@ -1544,15 +1594,15 @@ export default function OwnerPage() {
                   required
                 />
               </div>
-              <select
-                className={field}
+              <DarkSelect
                 value={turfDuration}
-                onChange={(e) => setTurfDuration(e.target.value)}
-              >
-                <option value="30">30 minutes</option>
-                <option value="60">60 minutes</option>
-                <option value="90">90 minutes</option>
-              </select>
+                onChange={setTurfDuration}
+                options={[
+                  { value: '30', label: '30 minutes' },
+                  { value: '60', label: '60 minutes' },
+                  { value: '90', label: '90 minutes' },
+                ]}
+              />
               <button
                 className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
                 disabled={saveTurf.isPending}
@@ -1560,7 +1610,7 @@ export default function OwnerPage() {
                 Save turf
               </button>
             </form>
-            <div className="space-y-3 rounded-2xl border border-slate-800 p-4">
+            <div className={panel}>
               <h2 className="font-black">Photos</h2>
               <p className="text-xs text-slate-500">
                 JPEG, PNG, or WEBP. Up to 5MB. The file is saved as soon as you choose it.
@@ -1630,7 +1680,7 @@ export default function OwnerPage() {
         )}
 
         {visibleTab === 'report' && can('VIEW_BOOKINGS') && (
-          <section className="space-y-4 rounded-2xl border border-slate-800 p-4">
+          <section className={panel}>
             <h2 className="font-black">This month</h2>
             {metrics && (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
