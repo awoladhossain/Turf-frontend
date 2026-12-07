@@ -6,6 +6,7 @@ import adminService from '@/services/admin.service';
 import ownerService, { OwnerBooking, OwnedTurf } from '@/services/owner.service';
 import turfService from '@/services/turf.service';
 import { formatSlotTime } from '@/lib/utils';
+import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,6 +73,67 @@ function bookingDay(date?: string) {
   const parsed = new Date(`${day}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return day;
   return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function toIsoDate(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function parseIsoDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  return new Date(year, month - 1, day);
+}
+
+function DateField({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = parseIsoDate(value);
+  return (
+    <div className="relative">
+      <p className="mb-1 text-[10px] font-black uppercase tracking-widest text-slate-500">
+        {label}
+      </p>
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-3 text-left text-sm font-semibold text-white"
+      >
+        <span>{selected ? `${bookingDay(value)} ${selected.getFullYear()}` : 'Pick a date'}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="Close calendar"
+            className="fixed inset-0 z-30 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute z-40 mt-2">
+            <Calendar
+              mode="single"
+              selected={selected}
+              onSelect={(day) => {
+                if (!day) return;
+                onChange(toIsoDate(day));
+                setOpen(false);
+              }}
+            />
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 function DarkSelect({
@@ -723,13 +785,7 @@ export default function OwnerPage() {
                 }}
               >
                 <h2 className="font-black">Walk-in</h2>
-                <input
-                  className={field}
-                  type="date"
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                  required
-                />
+                <DateField label="Date" value={date} onChange={setDate} />
                 <input
                   className={field}
                   placeholder="Customer name"
@@ -1270,38 +1326,46 @@ export default function OwnerPage() {
                   label: employee.name,
                 }))}
               />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  className={field}
-                  type="number"
-                  min={0}
-                  placeholder="Bonus"
-                  value={salaryBonus}
-                  onChange={(e) => setSalaryBonus(e.target.value)}
-                />
-                <input
-                  className={field}
-                  type="number"
-                  min={0}
-                  placeholder="Deduction"
-                  value={salaryCut}
-                  onChange={(e) => setSalaryCut(e.target.value)}
-                />
-                <RadioGroup
-                  value={salaryStatus}
-                  onValueChange={(value) => setSalaryStatus(value as 'PAID' | 'PENDING')}
-                  className="col-span-3 grid grid-cols-2"
-                >
-                  <label className="flex items-center gap-2 text-xs text-slate-300">
-                    <RadioGroupItem value="PAID" />
-                    Paid cash
-                  </label>
-                  <label className="flex items-center gap-2 text-xs text-slate-300">
-                    <RadioGroupItem value="PENDING" />
-                    Still due
-                  </label>
-                </RadioGroup>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                    Bonus
+                  </span>
+                  <input
+                    className={field}
+                    type="number"
+                    min={0}
+                    value={salaryBonus}
+                    onChange={(e) => setSalaryBonus(e.target.value)}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                    Deduction
+                  </span>
+                  <input
+                    className={field}
+                    type="number"
+                    min={0}
+                    value={salaryCut}
+                    onChange={(e) => setSalaryCut(e.target.value)}
+                  />
+                </label>
               </div>
+              <RadioGroup
+                value={salaryStatus}
+                onValueChange={(value) => setSalaryStatus(value as 'PAID' | 'PENDING')}
+                className="grid grid-cols-2 gap-2"
+              >
+                <label className="flex h-11 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm text-slate-200">
+                  <RadioGroupItem value="PAID" />
+                  Paid cash
+                </label>
+                <label className="flex h-11 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm text-slate-200">
+                  <RadioGroupItem value="PENDING" />
+                  Still due
+                </label>
+              </RadioGroup>
               <button
                 className="h-10 rounded-lg bg-emerald-500 px-4 text-xs font-black uppercase text-slate-950"
                 disabled={paySalary.isPending}
@@ -1312,7 +1376,7 @@ export default function OwnerPage() {
                 {(salaries.data?.data ?? []).map((row) => (
                   <div
                     key={row.id}
-                    className="flex items-center justify-between gap-2 text-sm text-slate-300"
+                    className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3 text-sm text-slate-300"
                   >
                     <p>
                       {row.employee?.name} · {row.month}/{row.year} · ৳{Number(row.netAmount)} ·{' '}
@@ -1418,21 +1482,9 @@ export default function OwnerPage() {
                   label: employee.name,
                 }))}
               />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  className={field}
-                  type="date"
-                  value={leaveStart}
-                  onChange={(e) => setLeaveStart(e.target.value)}
-                  required
-                />
-                <input
-                  className={field}
-                  type="date"
-                  value={leaveEnd}
-                  onChange={(e) => setLeaveEnd(e.target.value)}
-                  required
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <DateField label="From" value={leaveStart} onChange={setLeaveStart} />
+                <DateField label="To" value={leaveEnd} onChange={setLeaveEnd} />
               </div>
               <DarkSelect
                 value={leaveType}
